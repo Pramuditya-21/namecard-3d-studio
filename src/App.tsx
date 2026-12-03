@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Anchor,
   Box,
   Camera,
   Copy,
@@ -35,6 +36,10 @@ import { ExportModal } from './components/ExportModal';
 import { buildShareUrl, parseShareUrl } from './utils/shareState';
 
 const INITIAL_PRESET: PresetId = 'quantum';
+
+function isLanyardPreset(id: PresetId): boolean {
+  return id === 'beyond' || id === 'm22' || id === 'esco';
+}
 
 function buildLightingState(presetId: LightingPresetId): LightingConfig {
   return {
@@ -95,6 +100,7 @@ export default function App() {
     floatMotion: true,
     showShadow: true,
     handTilt: sharedInitial?.handTilt ?? false,
+    hangPhysics: sharedInitial?.hangPhysics ?? isLanyardPreset(sharedInitial?.presetId ?? INITIAL_PRESET),
     layoutMode: sharedInitial?.layoutMode ?? 'single',
   });
 
@@ -181,13 +187,22 @@ export default function App() {
         cardData,
         material,
         artworkImages,
-        sceneConfig.layoutMode
+        sceneConfig.layoutMode,
+        sceneConfig.hangPhysics
       );
       setStats(nextStats);
     }, 55);
 
     return () => clearTimeout(timer);
-  }, [presetId, cardData, material, artworkImages, sceneConfig.layoutMode, fontsVersion]);
+  }, [
+    presetId,
+    cardData,
+    material,
+    artworkImages,
+    sceneConfig.layoutMode,
+    sceneConfig.hangPhysics,
+    fontsVersion,
+  ]);
 
   // Sync studio lighting & environment immediately
   useEffect(() => {
@@ -201,6 +216,7 @@ export default function App() {
 
   const handleSelectPreset = useCallback((nextId: PresetId) => {
     const def = CARD_PRESETS[nextId];
+    const shouldHang = isLanyardPreset(nextId);
     setPresetId(nextId);
     setCardData((prev) => ({
       ...def.defaultData,
@@ -213,6 +229,11 @@ export default function App() {
     }));
     setMaterial({ ...def.defaultMaterial });
     setLighting(buildLightingState(def.recommendedLighting));
+    setSceneConfig((prev) => ({
+      ...prev,
+      hangPhysics: shouldHang,
+      layoutMode: shouldHang ? 'single' : prev.layoutMode,
+    }));
   }, []);
 
   const handleResetCurrentPreset = useCallback(() => {
@@ -220,7 +241,11 @@ export default function App() {
     setCardData({ ...def.defaultData });
     setMaterial({ ...def.defaultMaterial });
     setLighting(buildLightingState(def.recommendedLighting));
-    setSceneConfig((prev) => ({ ...prev, layoutMode: 'single' }));
+    setSceneConfig((prev) => ({
+      ...prev,
+      layoutMode: 'single',
+      hangPhysics: isLanyardPreset(presetId),
+    }));
     stageRef.current?.setCameraView('hero');
     showToast(`Reset ${def.name} to factory finish`);
   }, [presetId, showToast]);
@@ -291,6 +316,7 @@ export default function App() {
       lighting,
       layoutMode: sceneConfig.layoutMode,
       handTilt: sceneConfig.handTilt,
+      hangPhysics: sceneConfig.hangPhysics,
       present: true,
     });
     window.history.replaceState(null, '', shareUrl);
@@ -300,7 +326,16 @@ export default function App() {
     } catch {
       showToast('Updated URL bar with shareable Presentation Link');
     }
-  }, [presetId, cardData, material, lighting, sceneConfig.layoutMode, sceneConfig.handTilt, showToast]);
+  }, [
+    presetId,
+    cardData,
+    material,
+    lighting,
+    sceneConfig.layoutMode,
+    sceneConfig.handTilt,
+    sceneConfig.hangPhysics,
+    showToast,
+  ]);
 
   // Studio keyboard shortcuts
   useEffect(() => {
@@ -324,10 +359,23 @@ export default function App() {
       } else if (e.key === 'f' || e.key === 'F') {
         handleFlip();
       } else if (e.key === 'd' || e.key === 'D') {
-        setSceneConfig((prev) => ({
-          ...prev,
-          layoutMode: prev.layoutMode === 'single' ? 'dual' : 'single',
-        }));
+        setSceneConfig((prev) => {
+          const nextLayout = prev.layoutMode === 'single' ? 'dual' : 'single';
+          return {
+            ...prev,
+            layoutMode: nextLayout,
+            hangPhysics: nextLayout === 'dual' ? false : prev.hangPhysics,
+          };
+        });
+      } else if (e.key === 'g' || e.key === 'G') {
+        setSceneConfig((prev) => {
+          const nextHang = !prev.hangPhysics;
+          return {
+            ...prev,
+            hangPhysics: nextHang,
+            layoutMode: nextHang ? 'single' : prev.layoutMode,
+          };
+        });
       } else if (e.key === 'h' || e.key === 'H') {
         setSceneConfig((prev) => ({ ...prev, handTilt: !prev.handTilt }));
       } else if (e.key === 'r' || e.key === 'R') {
@@ -457,11 +505,20 @@ export default function App() {
               <span className="text-zinc-600">|</span>
               <span>{stats.triangles.toLocaleString()} tris</span>
             </div>
-            <div className="px-2 text-[10px] text-zinc-500">
-              Drag 360° · <kbd className="font-mono-tech text-zinc-400">Shift</kbd>+Drag light ·{' '}
-              <kbd className="font-mono-tech text-zinc-400">F</kbd> flip ·{' '}
-              <kbd className="font-mono-tech text-zinc-400">D</kbd> dual ·{' '}
-              <kbd className="font-mono-tech text-zinc-400">H</kbd> tilt
+            <div className="inline-flex w-fit items-center gap-1 rounded-full bg-[#0B0B0E]/55 px-2.5 py-0.5 text-[10px] text-zinc-300 backdrop-blur-md">
+              {sceneConfig.hangPhysics && sceneConfig.layoutMode === 'single' ? (
+                <>
+                  <span className="font-medium text-white">Drag card to pull & swing</span> · Double-click or{' '}
+                  <kbd className="font-mono-tech text-white">F</kbd> flip 180° · Drag space to orbit 360°
+                </>
+              ) : (
+                <>
+                  Drag 360° · <kbd className="font-mono-tech text-white">Shift</kbd>+Drag light ·{' '}
+                  <kbd className="font-mono-tech text-white">F</kbd> flip ·{' '}
+                  <kbd className="font-mono-tech text-white">G</kbd> hang ·{' '}
+                  <kbd className="font-mono-tech text-white">D</kbd> dual
+                </>
+              )}
             </div>
           </div>
         )}
@@ -542,14 +599,42 @@ export default function App() {
 
             <div className="mx-1 h-4 w-px bg-white/12" />
 
+            {/* Interactive Hanging Lanyard Physics Toggle */}
+            <button
+              type="button"
+              onClick={() =>
+                setSceneConfig((prev) => {
+                  const nextHang = !prev.hangPhysics;
+                  return {
+                    ...prev,
+                    hangPhysics: nextHang,
+                    layoutMode: nextHang ? 'single' : prev.layoutMode,
+                  };
+                })
+              }
+              title="Hanging Lanyard Physics — Pull, swing & flip 180° (G)"
+              className={`flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-medium transition ${
+                sceneConfig.hangPhysics && sceneConfig.layoutMode === 'single'
+                  ? 'bg-white text-zinc-950'
+                  : 'text-zinc-300 hover:bg-white/[0.09] hover:text-white'
+              }`}
+            >
+              <Anchor className="h-3.5 w-3.5" />
+              Hang
+            </button>
+
             {/* Dual Card Showcase Toggle */}
             <button
               type="button"
               onClick={() =>
-                setSceneConfig((prev) => ({
-                  ...prev,
-                  layoutMode: prev.layoutMode === 'single' ? 'dual' : 'single',
-                }))
+                setSceneConfig((prev) => {
+                  const nextLayout = prev.layoutMode === 'single' ? 'dual' : 'single';
+                  return {
+                    ...prev,
+                    layoutMode: nextLayout,
+                    hangPhysics: nextLayout === 'dual' ? false : prev.hangPhysics,
+                  };
+                })
               }
               title="Toggle Single vs Dual Front+Back Card Showcase (D)"
               className={`flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-medium transition ${
@@ -673,7 +758,19 @@ export default function App() {
           onSelectPreset={handleSelectPreset}
           layoutMode={sceneConfig.layoutMode}
           onLayoutModeChange={(layoutMode) =>
-            setSceneConfig((prev) => ({ ...prev, layoutMode }))
+            setSceneConfig((prev) => ({
+              ...prev,
+              layoutMode,
+              hangPhysics: layoutMode === 'dual' ? false : prev.hangPhysics,
+            }))
+          }
+          hangPhysics={sceneConfig.hangPhysics}
+          onHangPhysicsChange={(hangPhysics) =>
+            setSceneConfig((prev) => ({
+              ...prev,
+              hangPhysics,
+              layoutMode: hangPhysics ? 'single' : prev.layoutMode,
+            }))
           }
           cardData={cardData}
           onUpdateData={(patch) => setCardData((prev) => ({ ...prev, ...patch }))}

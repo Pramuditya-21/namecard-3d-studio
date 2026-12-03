@@ -14,6 +14,7 @@ export interface SharePayload {
   lighting: Partial<LightingConfig>;
   layoutMode: ShowcaseLayout;
   handTilt: boolean;
+  hangPhysics?: boolean;
   present: boolean;
 }
 
@@ -47,6 +48,7 @@ export function buildShareUrl(state: {
   lighting: LightingConfig;
   layoutMode: ShowcaseLayout;
   handTilt: boolean;
+  hangPhysics: boolean;
   present?: boolean;
 }): string {
   const {
@@ -63,6 +65,7 @@ export function buildShareUrl(state: {
     lighting: state.lighting,
     layoutMode: state.layoutMode,
     handTilt: state.handTilt,
+    hangPhysics: state.hangPhysics,
     present: state.present ?? true,
   };
 
@@ -82,6 +85,7 @@ export function parseShareUrl(): {
   lighting: LightingConfig;
   layoutMode: ShowcaseLayout;
   handTilt: boolean;
+  hangPhysics: boolean;
   present: boolean;
 } | null {
   try {
@@ -118,6 +122,7 @@ export function parseShareUrl(): {
       },
       layoutMode: parsed.layoutMode === 'dual' ? 'dual' : 'single',
       handTilt: Boolean(parsed.handTilt),
+      hangPhysics: Boolean(parsed.hangPhysics),
       present: Boolean(parsed.present),
     };
   } catch {

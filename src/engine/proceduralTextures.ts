@@ -2139,13 +2139,22 @@ export function generateCardTextures(
     opalNormalMap = opal.opalNormalMap;
   }
 
-  if (presetId === 'beyond' || presetId === 'm22' || presetId === 'esco') {
-    const lanStyle =
-      presetId === 'm22' ? 'leather' : presetId === 'esco' ? 'esco-nylon' : 'nylon';
-    const lan = buildLanyardTextures(material.accentColor, lanStyle);
-    lanyardMap = lan.lanyardMap;
-    lanyardNormalMap = lan.lanyardNormalMap;
-  }
+  // Always generate lightweight 256px lanyard weave so Hang Physics works on every preset!
+  const lanStyle =
+    presetId === 'm22'
+      ? 'leather'
+      : presetId === 'esco'
+        ? 'esco-nylon'
+        : 'nylon';
+  const lanColor =
+    presetId === 'beyond' || presetId === 'esco'
+      ? material.accentColor
+      : presetId === 'prism'
+        ? '#14171f'
+        : '#1a1c22';
+  const lan = buildLanyardTextures(lanColor, lanStyle);
+  lanyardMap = lan.lanyardMap;
+  lanyardNormalMap = lan.lanyardNormalMap;
 
   return {
     frontMap,

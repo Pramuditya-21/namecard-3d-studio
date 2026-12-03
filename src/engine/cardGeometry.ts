@@ -235,11 +235,13 @@ function buildSweptRibbonGeometry(
 
 /**
  * Builds ESCO's matte dark-grey molded snap-clip, sculpted S-curve woven orange lanyard,
- * and strap slider buckle (Inspo #2!).
+ * and strap slider buckle (Inspo #2!). When `claspOnly` is true (Hang Physics mode),
+ * keeps the matte clip & bail so the dynamic physics ribbon connects cleanly to it.
  */
 function createEscoCurvedLanyard(
   slotY: number,
-  textures: GeneratedCardTextures
+  textures: GeneratedCardTextures,
+  claspOnly = false
 ): THREE.Group {
   const group = new THREE.Group();
   group.name = 'EscoCurvedLanyard';
@@ -266,7 +268,6 @@ function createEscoCurvedLanyard(
   hook.position.set(0, slotY + 0.06, 0);
   group.add(hook);
 
-  // Sculpted connector neck
   const neck = new THREE.Mesh(
     new THREE.CylinderGeometry(0.085, 0.07, 0.24, 20),
     mattePlasticMat
@@ -274,12 +275,14 @@ function createEscoCurvedLanyard(
   neck.position.set(0, slotY + 0.24, 0);
   group.add(neck);
 
-  // Wide trapezoidal strap bail / holder
   const bailBar = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.12, 0.1), mattePlasticMat);
   bailBar.position.set(0, slotY + 0.48, 0);
   group.add(bailBar);
 
-  const bailLeft = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.22, 14), mattePlasticMat);
+  const bailLeft = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.042, 0.042, 0.22, 14),
+    mattePlasticMat
+  );
   bailLeft.position.set(-0.22, slotY + 0.37, 0);
   bailLeft.rotation.z = -0.35;
   group.add(bailLeft);
@@ -288,6 +291,8 @@ function createEscoCurvedLanyard(
   bailRight.position.x = 0.22;
   bailRight.rotation.z = 0.35;
   group.add(bailRight);
+
+  if (claspOnly) return group;
 
   // 2. Sculptural S-curve flowing woven orange nylon lanyard ribbon!
   const strapMat = new THREE.MeshStandardMaterial({
@@ -409,10 +414,13 @@ function createBeyondLanyard(
 
 /**
  * Builds M22's gunmetal swivel lobster clasp, D-ring, and black leather strap (Inspo #1).
+ * When `claspOnly` is true (Hang Physics mode), keeps the metal swivel clasp & D-ring
+ * while omitting the static strap so the live physics leather strap drives it cleanly.
  */
 function createM22ClaspHardware(
   holeY: number,
-  textures: GeneratedCardTextures
+  textures: GeneratedCardTextures,
+  claspOnly = false
 ): THREE.Group {
   const group = new THREE.Group();
   group.name = 'LanyardHardware';
@@ -477,6 +485,8 @@ function createM22ClaspHardware(
   const dRing = new THREE.Mesh(new THREE.TubeGeometry(dRingCurve, 44, 0.036, 14, true), chromeMat);
   dRing.name = 'DRing';
   group.add(dRing);
+
+  if (claspOnly) return group;
 
   const leatherMat = new THREE.MeshStandardMaterial({
     color: new THREE.Color('#25272b'),
@@ -624,12 +634,140 @@ function createA24OpalInlay(
 }
 
 /**
+ * Sleek machined gunmetal magnetic top clamp + swivel bail so non-punched cards
+ * (Quantum, Ross, Prism, A24, Kairos) can also dangle cleanly in Hang Physics mode!
+ */
+function createUniversalTopClamp(topY: number, cardThickness: number): THREE.Group {
+  const group = new THREE.Group();
+  group.name = 'MagneticTopClamp';
+
+  const metalMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#2c2f36'),
+    metalness: 0.94,
+    roughness: 0.22,
+  });
+  const pinMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#9ca3af'),
+    metalness: 0.96,
+    roughness: 0.16,
+  });
+
+  // Low-profile U-clamp gripping top edge of card
+  const jawThickness = Math.max(0.11, cardThickness + 0.07);
+  const clampBody = new THREE.Mesh(
+    new THREE.BoxGeometry(0.46, 0.22, jawThickness),
+    metalMat
+  );
+  clampBody.position.set(0, topY + 0.02, 0);
+  group.add(clampBody);
+
+  // Subtle metallic rivet pin on front & back of clamp
+  const pin = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.038, 0.038, jawThickness + 0.014, 18),
+    pinMat
+  );
+  pin.rotation.x = Math.PI / 2;
+  pin.position.set(0, topY + 0.01, 0);
+  group.add(pin);
+
+  // Swivel barrel collar
+  const barrel = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.068, 0.08, 0.16, 20),
+    metalMat
+  );
+  barrel.position.set(0, topY + 0.2, 0);
+  group.add(barrel);
+
+  // Wide ribbon bail loop
+  const bail = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.07, 0.07), metalMat);
+  bail.position.set(0, topY + 0.42, 0);
+  group.add(bail);
+
+  const sideL = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.19, 12), metalMat);
+  sideL.position.set(-0.22, topY + 0.33, 0);
+  sideL.rotation.z = -0.35;
+  group.add(sideL);
+
+  const sideR = sideL.clone();
+  sideR.position.x = 0.22;
+  sideR.rotation.z = 0.35;
+  group.add(sideR);
+
+  return group;
+}
+
+/**
+ * Returns the exact local attachment Y coordinate & ribbon material for Hang Physics mode!
+ */
+export function getPhysicsLanyardConfig(
+  presetId: PresetId,
+  material: MaterialConfig,
+  textures: GeneratedCardTextures
+): {
+  attachY: number;
+  ribbonWidth: number;
+  ribbonThickness: number;
+  ropeLength: number;
+  ribbonMaterial: THREE.MeshStandardMaterial;
+} {
+  const { height: h } = CARD_PRESETS[presetId].dimensions;
+
+  const isLeather = presetId === 'm22';
+  const ribbonMaterial = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#ffffff'),
+    map: textures.lanyardMap,
+    normalMap: textures.lanyardNormalMap,
+    normalScale: new THREE.Vector2(isLeather ? 0.75 : 0.9, isLeather ? 0.75 : 0.9),
+    roughness: isLeather ? 0.74 : 0.82,
+    metalness: isLeather ? 0.06 : 0.02,
+    side: THREE.DoubleSide,
+  });
+
+  if (presetId === 'beyond') {
+    return {
+      attachY: h * 0.5 - 0.18,
+      ribbonWidth: 0.56,
+      ribbonThickness: 0.032,
+      ropeLength: 2.95,
+      ribbonMaterial,
+    };
+  }
+  if (presetId === 'm22') {
+    return {
+      attachY: h * 0.5 - 0.28 + 1.22,
+      ribbonWidth: 0.48,
+      ribbonThickness: 0.055,
+      ropeLength: 2.45,
+      ribbonMaterial,
+    };
+  }
+  if (presetId === 'esco') {
+    return {
+      attachY: h * 0.5 - 0.22 + 0.48,
+      ribbonWidth: 0.46,
+      ribbonThickness: 0.032,
+      ropeLength: 2.85,
+      ribbonMaterial,
+    };
+  }
+  return {
+    attachY: h * 0.5 + 0.42,
+    ribbonWidth: 0.44,
+    ribbonThickness: 0.03,
+    ropeLength: 2.75,
+    ribbonMaterial,
+  };
+}
+
+/**
  * Builds a single physical 3D card hierarchy for the active preset.
+ * When `forPhysicsMode` is true, omits static rising straps and adds clean attachment hardware.
  */
 export function buildCardGroup(
   presetId: PresetId,
   material: MaterialConfig,
-  textures: GeneratedCardTextures
+  textures: GeneratedCardTextures,
+  forPhysicsMode = false
 ): THREE.Group {
   const preset = CARD_PRESETS[presetId];
   const { width: w, height: h } = preset.dimensions;
@@ -888,14 +1026,39 @@ export function buildCardGroup(
       });
     }
 
-    if (material.showHardware) {
+    if (material.showHardware && !forPhysicsMode) {
       root.add(createBeyondLanyard(beyondSlotY, depth + 0.05, material.accentColor, textures));
+    } else if (forPhysicsMode) {
+      // Clean orange fabric wrap loop around the bottom of the milled slot where physics strap joins
+      const wrapMat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color('#ffffff'),
+        map: textures.lanyardMap,
+        normalMap: textures.lanyardNormalMap,
+        roughness: 0.8,
+        metalness: 0.02,
+      });
+      const loopGeo = new THREE.CylinderGeometry(
+        (depth + 0.05) * 0.54,
+        (depth + 0.05) * 0.54,
+        0.56,
+        24,
+        1,
+        false,
+        0,
+        Math.PI
+      );
+      loopGeo.rotateZ(Math.PI / 2);
+      loopGeo.rotateX(Math.PI);
+      const loopMesh = new THREE.Mesh(loopGeo, wrapMat);
+      loopMesh.name = 'PhysicsSlotLoop';
+      loopMesh.position.set(0, beyondSlotY + 0.02, 0);
+      root.add(loopMesh);
     }
   }
 
   if (presetId === 'm22') {
-    if (material.showHardware) {
-      root.add(createM22ClaspHardware(m22HoleY, textures));
+    if (material.showHardware || forPhysicsMode) {
+      root.add(createM22ClaspHardware(m22HoleY, textures, forPhysicsMode));
     }
 
     if (material.showBackCard) {
@@ -938,8 +1101,17 @@ export function buildCardGroup(
     root.add(createA24OpalInlay(actualHalfZ, material, textures));
   }
 
-  if (presetId === 'esco' && material.showHardware) {
-    root.add(createEscoCurvedLanyard(escoSlotY, textures));
+  if (presetId === 'esco' && (material.showHardware || forPhysicsMode)) {
+    root.add(createEscoCurvedLanyard(escoSlotY, textures, forPhysicsMode));
+  }
+
+  if (
+    forPhysicsMode &&
+    presetId !== 'beyond' &&
+    presetId !== 'm22' &&
+    presetId !== 'esco'
+  ) {
+    root.add(createUniversalTopClamp(h * 0.5, depth));
   }
 
   if (presetId === 'kairos' && material.showRivets) {

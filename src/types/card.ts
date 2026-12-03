@@ -87,6 +87,7 @@ export interface SceneConfig {
   floatMotion: boolean;
   showShadow: boolean;
   handTilt: boolean;
+  hangPhysics: boolean;
   layoutMode: ShowcaseLayout;
 }
 

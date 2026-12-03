@@ -38,6 +38,8 @@ interface InspectorPanelProps {
   onSelectPreset: (id: PresetId) => void;
   layoutMode: ShowcaseLayout;
   onLayoutModeChange: (mode: ShowcaseLayout) => void;
+  hangPhysics: boolean;
+  onHangPhysicsChange: (enabled: boolean) => void;
   cardData: CardData;
   onUpdateData: (patch: Partial<CardData>) => void;
   material: MaterialConfig;
@@ -94,6 +96,8 @@ export function InspectorPanel({
   onSelectPreset,
   layoutMode,
   onLayoutModeChange,
+  hangPhysics,
+  onHangPhysicsChange,
   cardData,
   onUpdateData,
   material,
@@ -232,7 +236,7 @@ export function InspectorPanel({
               </div>
             </div>
 
-            {/* Single vs Dual Showcase Composition */}
+            {/* Single vs Dual Showcase Composition + Interactive Hanging Physics */}
             <div className="space-y-2">
               <SectionLabel>Presentation Staging</SectionLabel>
               <div className="grid grid-cols-2 gap-1.5">
@@ -261,6 +265,12 @@ export function InspectorPanel({
                   Dual Front + Back
                 </button>
               </div>
+              <ToggleRow
+                label="Hanging Lanyard Physics"
+                description="Pull, swing & double-click to flip 180° on swivel clip"
+                checked={hangPhysics && layoutMode === 'single'}
+                onChange={onHangPhysicsChange}
+              />
             </div>
 
             <div className="space-y-3">

@@ -22,10 +22,13 @@ import {
   GeneratedCardTextures,
 } from './proceduralTextures';
 import {
+  buildCardGroup,
   buildShowcaseGroup,
   computeGroupStats,
   disposeCardGroup,
+  getPhysicsLanyardConfig,
 } from './cardGeometry';
+import { LanyardPhysicsSystem } from './lanyardPhysics';
 
 interface CameraTween {
   startPos: THREE.Vector3;
@@ -65,6 +68,7 @@ export class StageManager {
   private cardPivot: THREE.Group;
   private activeCardGroup: THREE.Group | null = null;
   private activeTextures: GeneratedCardTextures | null = null;
+  private lanyardPhysics: LanyardPhysicsSystem | null = null;
   private activeBackdropTex: THREE.CanvasTexture | null = null;
   private lastBackdropKey = '';
   private envCache = new Map<LightingPresetId, THREE.Texture>();
@@ -74,6 +78,7 @@ export class StageManager {
   private sceneConfig: SceneConfig;
   private activePresetId: PresetId = 'quantum';
   private activeLayoutMode: ShowcaseLayout = 'single';
+  private activeHangMode = false;
   private callbacks: StageCallbacks;
 
   private rafId = 0;
@@ -86,6 +91,13 @@ export class StageManager {
   // Hand-tilt cursor parallax state
   private pointerTarget = { x: 0, y: 0 };
   private pointerSmooth = { x: 0, y: 0 };
+
+  // Raycaster & drag plane for physical lanyard card grabbing
+  private raycaster = new THREE.Raycaster();
+  private pointerNdc = new THREE.Vector2();
+  private dragPlane = new THREE.Plane();
+  private dragIntersect = new THREE.Vector3();
+  private camDirScratch = new THREE.Vector3();
 
   // Shift+Drag direct studio lighting state
   private lightDragging = false;
@@ -104,6 +116,8 @@ export class StageManager {
     this.lighting = { ...initialLighting };
     this.sceneConfig = { ...initialSceneConfig };
     this.activeLayoutMode = initialSceneConfig.layoutMode;
+    this.activeHangMode =
+      initialSceneConfig.hangPhysics && initialSceneConfig.layoutMode === 'single';
     this.callbacks = callbacks;
 
     const width = Math.max(1, container.clientWidth);
@@ -170,10 +184,10 @@ export class StageManager {
     this.keyLight.shadow.mapSize.set(1024, 1024);
     this.keyLight.shadow.camera.near = 1;
     this.keyLight.shadow.camera.far = 25;
-    this.keyLight.shadow.camera.left = -5.5;
-    this.keyLight.shadow.camera.right = 5.5;
-    this.keyLight.shadow.camera.top = 5.5;
-    this.keyLight.shadow.camera.bottom = -5.5;
+    this.keyLight.shadow.camera.left = -6.5;
+    this.keyLight.shadow.camera.right = 6.5;
+    this.keyLight.shadow.camera.top = 6.5;
+    this.keyLight.shadow.camera.bottom = -6.5;
     this.keyLight.shadow.bias = -0.0005;
     this.scene.add(this.keyLight);
 
@@ -187,11 +201,11 @@ export class StageManager {
     this.scene.add(this.fillLight);
 
     // Subtle soft ground shadow catcher
-    const shadowGeo = new THREE.PlaneGeometry(22, 22);
-    const shadowMat = new THREE.ShadowMaterial({ opacity: 0.24 });
+    const shadowGeo = new THREE.PlaneGeometry(24, 24);
+    const shadowMat = new THREE.ShadowMaterial({ opacity: 0.22 });
     this.shadowPlane = new THREE.Mesh(shadowGeo, shadowMat);
     this.shadowPlane.rotation.x = -Math.PI / 2;
-    this.shadowPlane.position.y = -2.35;
+    this.shadowPlane.position.y = -2.45;
     this.shadowPlane.receiveShadow = true;
     this.shadowPlane.visible = initialSceneConfig.showShadow;
     this.scene.add(this.shadowPlane);
@@ -203,11 +217,12 @@ export class StageManager {
     this.applyLighting(initialLighting);
     this.applySceneConfig(initialSceneConfig);
 
-    // Bind interactive hand-tilt & Shift+Drag light events
+    // Bind pointer events for physical card drag, double-click flip, hand-tilt & Shift+Drag light
     const dom = this.renderer.domElement;
     dom.addEventListener('pointermove', this.onPointerMove);
     dom.addEventListener('pointerleave', this.onPointerLeave);
     dom.addEventListener('pointerdown', this.onPointerDown, true);
+    dom.addEventListener('dblclick', this.onDoubleClick);
     window.addEventListener('pointerup', this.onPointerUp);
 
     this.resizeObserver = new ResizeObserver(() => this.handleResize());
@@ -216,7 +231,42 @@ export class StageManager {
     this.animate();
   }
 
+  private updatePointerNdc(clientX: number, clientY: number) {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const nx = ((clientX - rect.left) / rect.width) * 2 - 1;
+    const ny = -((clientY - rect.top) / rect.height) * 2 + 1;
+    this.pointerNdc.set(nx, ny);
+    this.pointerTarget.x = nx;
+    this.pointerTarget.y = -ny;
+  }
+
+  private hitTestCard(): THREE.Intersection | null {
+    if (!this.activeCardGroup) return null;
+    this.raycaster.setFromCamera(this.pointerNdc, this.camera);
+    const hits = this.raycaster.intersectObject(this.activeCardGroup, true);
+    return hits.length > 0 ? hits[0] : null;
+  }
+
+  private onDoubleClick = (e: MouseEvent) => {
+    this.updatePointerNdc(e.clientX, e.clientY);
+    if (this.lanyardPhysics) {
+      const hit = this.hitTestCard();
+      if (hit) {
+        this.lanyardPhysics.flipCard180();
+      }
+    } else {
+      const hit = this.hitTestCard();
+      if (hit) {
+        this.flipCardView();
+      }
+    }
+  };
+
   private onPointerDown = (e: PointerEvent) => {
+    this.updatePointerNdc(e.clientX, e.clientY);
+
+    // 1. Shift + Left Drag = Direct Studio Light Rig Steering
     if (e.shiftKey && e.button === 0) {
       e.preventDefault();
       e.stopPropagation();
@@ -233,16 +283,38 @@ export class StageManager {
         this.lighting.lightElevation,
         true
       );
+      return;
+    }
+
+    // 2. Hang Physics Mode: Grabbing the card directly pulls & swings it on the lanyard!
+    if (this.lanyardPhysics && e.button === 0) {
+      const hit = this.hitTestCard();
+      if (hit) {
+        e.preventDefault();
+        e.stopPropagation();
+        this.cameraTween = null;
+        this.controls.enabled = false;
+
+        this.camera.getWorldDirection(this.camDirScratch);
+        this.dragPlane.setFromNormalAndCoplanarPoint(
+          this.camDirScratch.negate(),
+          hit.point
+        );
+        this.lanyardPhysics.beginDrag(hit.point);
+        this.renderer.domElement.style.cursor = 'grabbing';
+        try {
+          this.renderer.domElement.setPointerCapture(e.pointerId);
+        } catch {
+          // Ignore synthetic pointer events without active pointerId
+        }
+      }
     }
   };
 
   private onPointerMove = (e: PointerEvent) => {
-    const rect = this.renderer.domElement.getBoundingClientRect();
-    if (rect.width > 0 && rect.height > 0) {
-      this.pointerTarget.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      this.pointerTarget.y = ((e.clientY - rect.top) / rect.height) * 2 - 1;
-    }
+    this.updatePointerNdc(e.clientX, e.clientY);
 
+    // Direct studio light drag
     if (this.lightDragging) {
       const dx = e.clientX - this.dragStart.x;
       const dy = e.clientY - this.dragStart.y;
@@ -254,10 +326,28 @@ export class StageManager {
       this.lighting.lightElevation = nextElev;
       this.updateLightRigPositions(this.sweepPhase);
       this.callbacks.onLightDrag?.(nextAngle, nextElev, true);
+      return;
+    }
+
+    // Active physical card pull
+    if (this.lanyardPhysics && this.lanyardPhysics.isCardDragged()) {
+      this.raycaster.setFromCamera(this.pointerNdc, this.camera);
+      if (this.raycaster.ray.intersectPlane(this.dragPlane, this.dragIntersect)) {
+        this.lanyardPhysics.updateDrag(this.dragIntersect);
+      }
+      return;
+    }
+
+    // Subtle grab cursor cue when hovering over hanging card
+    if (this.lanyardPhysics) {
+      const hit = this.hitTestCard();
+      this.renderer.domElement.style.cursor = hit ? 'grab' : 'move';
+    } else {
+      this.renderer.domElement.style.cursor = 'grab';
     }
   };
 
-  private onPointerUp = () => {
+  private onPointerUp = (e: PointerEvent) => {
     if (this.lightDragging) {
       this.lightDragging = false;
       this.controls.enabled = true;
@@ -266,6 +356,19 @@ export class StageManager {
         this.lighting.lightElevation,
         false
       );
+    }
+
+    if (this.lanyardPhysics && this.lanyardPhysics.isCardDragged()) {
+      this.lanyardPhysics.endDrag();
+      this.controls.enabled = true;
+      this.renderer.domElement.style.cursor = 'grab';
+      try {
+        if (this.renderer.domElement.hasPointerCapture(e.pointerId)) {
+          this.renderer.domElement.releasePointerCapture(e.pointerId);
+        }
+      } catch {
+        // Ignore if pointer capture wasn't set
+      }
     }
   };
 
@@ -287,15 +390,26 @@ export class StageManager {
     data: CardData,
     material: MaterialConfig,
     artwork: CustomArtworkImages,
-    layoutMode: ShowcaseLayout
+    layoutMode: ShowcaseLayout,
+    hangPhysics: boolean
   ): SceneStats {
+    const useHang = hangPhysics && layoutMode === 'single';
     const presetChanged = this.activePresetId !== presetId;
     const layoutChanged = this.activeLayoutMode !== layoutMode;
+    const hangChanged = this.activeHangMode !== useHang;
+
     this.activePresetId = presetId;
     this.activeLayoutMode = layoutMode;
+    this.activeHangMode = useHang;
 
+    // Cleanly tear down previous card & physics rig
+    if (this.lanyardPhysics) {
+      this.scene.remove(this.lanyardPhysics.group);
+      this.lanyardPhysics.dispose();
+      this.lanyardPhysics = null;
+    }
     if (this.activeCardGroup) {
-      this.cardPivot.remove(this.activeCardGroup);
+      this.activeCardGroup.parent?.remove(this.activeCardGroup);
       disposeCardGroup(this.activeCardGroup);
       this.activeCardGroup = null;
     }
@@ -305,17 +419,51 @@ export class StageManager {
     }
 
     const textures = generateCardTextures(presetId, data, material, artwork, 1024);
-    const group = buildShowcaseGroup(presetId, material, textures, layoutMode);
-
-    // Center tall lanyard cards cleanly in viewport
-    const hasTallLanyard =
-      (presetId === 'beyond' || presetId === 'm22' || presetId === 'esco') &&
-      material.showHardware;
-    group.position.y = hasTallLanyard ? (presetId === 'esco' ? -0.52 : -0.35) : 0;
-
     this.activeTextures = textures;
+
+    let group: THREE.Group;
+
+    if (useHang) {
+      // Build card cleanly prepared for physical hanging lanyard (swivel clasp/slot only)
+      group = buildCardGroup(presetId, material, textures, true);
+      const physCfg = getPhysicsLanyardConfig(presetId, material, textures);
+
+      // Place ceiling anchor just above the top edge of viewport so strap rises smoothly off-screen,
+      // and calibrate ropeLength so EVERY preset's card hangs dead-center around y = -0.2!
+      const anchorY = 4.65;
+      const desiredCardCenterY = -0.22;
+      const calibratedRopeLen = Math.max(
+        1.35,
+        anchorY - (physCfg.attachY + desiredCardCenterY)
+      );
+
+      const physics = new LanyardPhysicsSystem(physCfg.ribbonMaterial, {
+        anchorPos: new THREE.Vector3(0, anchorY, 0),
+        ropeLength: calibratedRopeLen,
+        segments: 9,
+        ribbonWidth: physCfg.ribbonWidth,
+        ribbonThickness: physCfg.ribbonThickness,
+      });
+
+      // Offset card inside physics pivot so it rotates around its EXACT physical clasp/slot!
+      group.position.set(0, -physCfg.attachY, 0);
+      physics.cardPivot.add(group);
+      this.scene.add(physics.group);
+      this.lanyardPhysics = physics;
+
+      if (presetChanged || hangChanged) {
+        physics.applyEntranceImpulse();
+      }
+    } else {
+      group = buildShowcaseGroup(presetId, material, textures, layoutMode);
+      const hasTallLanyard =
+        (presetId === 'beyond' || presetId === 'm22' || presetId === 'esco') &&
+        material.showHardware;
+      group.position.y = hasTallLanyard ? (presetId === 'esco' ? -0.52 : -0.35) : 0;
+      this.cardPivot.add(group);
+    }
+
     this.activeCardGroup = group;
-    this.cardPivot.add(group);
 
     const isTall =
       presetId === 'beyond' ||
@@ -323,13 +471,20 @@ export class StageManager {
       presetId === 'prism' ||
       presetId === 'esco';
     this.shadowPlane.position.y =
-      layoutMode === 'dual' ? -2.75 : isTall ? -2.65 : -1.95;
+      layoutMode === 'dual'
+        ? -2.75
+        : useHang
+          ? -2.95
+          : isTall
+            ? -2.65
+            : -1.95;
 
-    if (presetChanged || layoutChanged) {
+    if (presetChanged || layoutChanged || hangChanged) {
       this.setCameraView('hero');
     }
 
-    return computeGroupStats(group, presetId, material.thickness);
+    const measureTarget = this.lanyardPhysics ? this.lanyardPhysics.group : group;
+    return computeGroupStats(measureTarget, presetId, material.thickness);
   }
 
   private updateBackdrop(hexColor: string, useGradient: boolean) {
@@ -449,18 +604,19 @@ export class StageManager {
       this.activePresetId === 'esco';
 
     let dist = isTall ? 8.2 : 6.45;
-    if (this.activePresetId === 'esco') dist = 8.9;
+    if (this.activePresetId === 'esco' && !this.activeHangMode) dist = 8.9;
+    if (this.activeHangMode) dist = isTall ? 8.9 : 8.1;
     if (this.activeLayoutMode === 'dual') dist *= 1.32;
 
-    const endTarget = new THREE.Vector3(0, 0, 0);
+    const endTarget = new THREE.Vector3(0, this.activeHangMode ? 0.15 : 0, 0);
     const endPos = new THREE.Vector3();
 
     switch (view) {
       case 'front':
-        endPos.set(0, 0.05, dist);
+        endPos.set(0, this.activeHangMode ? 0.18 : 0.05, dist);
         break;
       case 'back':
-        endPos.set(0, 0.05, -dist);
+        endPos.set(0, this.activeHangMode ? 0.18 : 0.05, -dist);
         break;
       case 'edge':
         endPos.set(dist * 0.78, 0.35, dist * 0.24);
@@ -470,7 +626,11 @@ export class StageManager {
         break;
       case 'hero':
       default:
-        endPos.set(dist * 0.32, dist * 0.12, dist * 0.94);
+        endPos.set(
+          this.activeHangMode ? dist * 0.16 : dist * 0.32,
+          this.activeHangMode ? 0.2 : dist * 0.12,
+          dist * (this.activeHangMode ? 0.98 : 0.94)
+        );
         break;
     }
 
@@ -484,7 +644,16 @@ export class StageManager {
     };
   }
 
+  /**
+   * Flips the card front <-> back!
+   * In Hang Physics mode, physically spins the badge 180° around its swivel clasp right in front of you!
+   * In static mode, smoothly orbits the camera 180° around the card.
+   */
   public flipCardView() {
+    if (this.lanyardPhysics) {
+      this.lanyardPhysics.flipCard180();
+      return;
+    }
     if (this.camera.position.z >= 0) {
       this.setCameraView('back');
     } else {
@@ -492,10 +661,6 @@ export class StageManager {
     }
   }
 
-  /**
-   * Captures either a studio PNG render (with cyclorama backdrop & bloom)
-   * OR a crisp alpha-cutout Transparent PNG ideal for Figma / Pitch Decks!
-   */
   public captureSnapshot(options: { transparent?: boolean } = {}): string {
     if (!options.transparent) {
       this.composer.render();
@@ -514,7 +679,6 @@ export class StageManager {
 
     const dataUrl = this.renderer.domElement.toDataURL('image/png');
 
-    // Restore scene synchronously so viewport has zero flicker
     this.scene.background = prevBg;
     this.shadowPlane.visible = prevShadowVis;
     this.renderer.setClearAlpha(prevClearAlpha);
@@ -523,9 +687,6 @@ export class StageManager {
     return dataUrl;
   }
 
-  /**
-   * Records a smooth 360° turntable showcase video (.webm) directly from WebGL canvas!
-   */
   public recordTurntableVideo(options: {
     durationSec?: number;
     onProgress?: (pct: number) => void;
@@ -568,7 +729,8 @@ export class StageManager {
         resolve({ blob, byteLength: blob.size });
       };
 
-      const startYaw = this.cardPivot.rotation.y;
+      const targetObj = this.lanyardPhysics ? this.lanyardPhysics.group : this.cardPivot;
+      const startYaw = targetObj.rotation.y;
       recorder.start();
 
       this.recordingState = {
@@ -577,7 +739,7 @@ export class StageManager {
         startYaw,
         onProgress: options.onProgress,
         finish: () => {
-          this.cardPivot.rotation.y = startYaw;
+          targetObj.rotation.y = startYaw;
           this.recordingState = null;
           if (recorder.state !== 'inactive') {
             recorder.stop();
@@ -605,7 +767,7 @@ export class StageManager {
     const delta = Math.min(0.05, this.clock.getDelta());
     const elapsed = this.clock.elapsedTime;
 
-    // Smooth cursor parallax damping for "Inspect in Hand" mode
+    // Smooth cursor parallax damping
     this.pointerSmooth.x = THREE.MathUtils.lerp(
       this.pointerSmooth.x,
       this.sceneConfig.handTilt ? this.pointerTarget.x : 0,
@@ -617,51 +779,60 @@ export class StageManager {
       0.085
     );
 
+    // Step Verlet hanging lanyard & swivel card physics!
+    if (this.lanyardPhysics) {
+      const windX = this.sceneConfig.handTilt ? this.pointerSmooth.x * 1.4 : 0;
+      const windY = this.sceneConfig.handTilt ? this.pointerSmooth.y * 0.9 : 0;
+      this.lanyardPhysics.step(delta, windX, windY);
+    }
+
     // 360° Turntable Video Recording override
     if (this.recordingState) {
+      const targetObj = this.lanyardPhysics ? this.lanyardPhysics.group : this.cardPivot;
       const elapsedRec = performance.now() - this.recordingState.startTime;
       const t = Math.min(1, elapsedRec / this.recordingState.durationMs);
-      this.cardPivot.rotation.y = this.recordingState.startYaw + t * Math.PI * 2;
+      targetObj.rotation.y = this.recordingState.startYaw + t * Math.PI * 2;
       this.updateLightRigPositions(t * Math.PI * 2 * 0.5);
       this.recordingState.onProgress?.(Math.round(t * 100));
       if (t >= 1) {
         this.recordingState.finish();
       }
     } else {
-      // Gentle levitation + cursor hand-tilt
-      if (this.sceneConfig.floatMotion) {
-        this.cardPivot.position.y = Math.sin(elapsed * 1.45) * 0.06;
-        this.cardPivot.rotation.z = Math.sin(elapsed * 0.9) * 0.01;
-      } else {
-        this.cardPivot.position.y = THREE.MathUtils.lerp(this.cardPivot.position.y, 0, 0.12);
-        this.cardPivot.rotation.z = THREE.MathUtils.lerp(this.cardPivot.rotation.z, 0, 0.12);
-      }
+      if (!this.lanyardPhysics) {
+        if (this.sceneConfig.floatMotion) {
+          this.cardPivot.position.y = Math.sin(elapsed * 1.45) * 0.06;
+          this.cardPivot.rotation.z = Math.sin(elapsed * 0.9) * 0.01;
+        } else {
+          this.cardPivot.position.y = THREE.MathUtils.lerp(this.cardPivot.position.y, 0, 0.12);
+          this.cardPivot.rotation.z = THREE.MathUtils.lerp(this.cardPivot.rotation.z, 0, 0.12);
+        }
 
-      if (this.sceneConfig.handTilt) {
-        this.cardPivot.rotation.y = THREE.MathUtils.lerp(
-          this.cardPivot.rotation.y,
-          this.pointerSmooth.x * 0.28,
-          0.1
-        );
-        this.cardPivot.rotation.x = THREE.MathUtils.lerp(
-          this.cardPivot.rotation.x,
-          this.pointerSmooth.y * 0.2,
-          0.1
-        );
+        if (this.sceneConfig.handTilt) {
+          this.cardPivot.rotation.y = THREE.MathUtils.lerp(
+            this.cardPivot.rotation.y,
+            this.pointerSmooth.x * 0.28,
+            0.1
+          );
+          this.cardPivot.rotation.x = THREE.MathUtils.lerp(
+            this.cardPivot.rotation.x,
+            this.pointerSmooth.y * 0.2,
+            0.1
+          );
+          this.updateLightRigPositions(this.sweepPhase);
+        } else {
+          this.cardPivot.rotation.y = THREE.MathUtils.lerp(this.cardPivot.rotation.y, 0, 0.1);
+          this.cardPivot.rotation.x = THREE.MathUtils.lerp(this.cardPivot.rotation.x, 0, 0.1);
+        }
+      } else if (this.sceneConfig.handTilt) {
         this.updateLightRigPositions(this.sweepPhase);
-      } else {
-        this.cardPivot.rotation.y = THREE.MathUtils.lerp(this.cardPivot.rotation.y, 0, 0.1);
-        this.cardPivot.rotation.x = THREE.MathUtils.lerp(this.cardPivot.rotation.x, 0, 0.1);
       }
 
-      // Dynamic light sweep animation across metallic surfaces
       if (this.lighting.sweepAnimate && !this.lightDragging) {
         this.sweepPhase += delta * this.lighting.sweepSpeed * 1.6;
         this.updateLightRigPositions(this.sweepPhase);
       }
     }
 
-    // Smooth camera preset tween
     if (this.cameraTween) {
       const t = Math.min(
         1,
@@ -692,10 +863,14 @@ export class StageManager {
     dom.removeEventListener('pointermove', this.onPointerMove);
     dom.removeEventListener('pointerleave', this.onPointerLeave);
     dom.removeEventListener('pointerdown', this.onPointerDown, true);
+    dom.removeEventListener('dblclick', this.onDoubleClick);
     window.removeEventListener('pointerup', this.onPointerUp);
 
     this.controls.dispose();
 
+    if (this.lanyardPhysics) {
+      this.lanyardPhysics.dispose();
+    }
     if (this.activeCardGroup) {
       disposeCardGroup(this.activeCardGroup);
     }
