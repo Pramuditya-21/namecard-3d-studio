@@ -1,0 +1,123 @@
+export type PresetId =
+  | 'quantum'
+  | 'ross'
+  | 'beyond'
+  | 'm22'
+  | 'prism'
+  | 'kairos'
+  | 'a24'
+  | 'esco';
+
+export type LightingPresetId =
+  | 'obsidian'
+  | 'gallery'
+  | 'editorial'
+  | 'cobalt'
+  | 'frost';
+
+export type CardFinish =
+  | 'brushed-metal'
+  | 'satin-anodized'
+  | 'raw-steel'
+  | 'frosted-acrylic'
+  | 'matte-obsidian';
+
+export type CameraViewId = 'hero' | 'front' | 'back' | 'edge' | 'top';
+
+export type ShowcaseLayout = 'single' | 'dual';
+
+export interface CardData {
+  brand: string;
+  name: string;
+  role: string;
+  tagline: string;
+  email: string;
+  phone: string;
+  website: string;
+  location: string;
+  badgeNumber: string;
+  description: string;
+  customLogoUrl: string | null;
+  logoScale: number;
+  // Designer workflow: Full Figma / Illustrator card artwork upload
+  customFrontArtworkUrl: string | null;
+  customBackArtworkUrl: string | null;
+  autoEmbossArtwork: boolean;
+  invertArtworkEmboss: boolean;
+}
+
+export interface MaterialConfig {
+  finish: CardFinish;
+  baseColor: string;
+  secondaryColor: string;
+  accentColor: string;
+  textColor: string;
+  metalness: number;
+  roughness: number;
+  anisotropy: number;
+  clearcoat: number;
+  embossDepth: number;
+  thickness: number;
+  cornerRadius: number;
+  showHardware: boolean;
+  showBackCard: boolean;
+  showRivets: boolean;
+}
+
+export interface LightingConfig {
+  preset: LightingPresetId;
+  keyIntensity: number;
+  rimIntensity: number;
+  envIntensity: number;
+  lightAngle: number; // degrees 0-360
+  lightElevation: number; // degrees 5-85
+  keyColor: string;
+  rimColor: string;
+  sweepAnimate: boolean;
+  sweepSpeed: number;
+  bloomStrength: number;
+  exposure: number;
+  backgroundColor: string;
+  bgGradient: boolean;
+}
+
+export interface SceneConfig {
+  autoRotate: boolean;
+  autoRotateSpeed: number;
+  floatMotion: boolean;
+  showShadow: boolean;
+  handTilt: boolean;
+  layoutMode: ShowcaseLayout;
+}
+
+export interface PresetDefinition {
+  id: PresetId;
+  name: string;
+  shortName: string;
+  subtitle: string;
+  tag: string;
+  inspirationNote: string;
+  aspect: 'horizontal' | 'vertical' | 'square';
+  dimensions: { width: number; height: number }; // scene units (1 unit ≈ 25mm)
+  swatchGradient: string;
+  swatchAccent: string;
+  recommendedLighting: LightingPresetId;
+  defaultData: CardData;
+  defaultMaterial: MaterialConfig;
+}
+
+export interface LightingPresetDefinition {
+  id: LightingPresetId;
+  name: string;
+  description: string;
+  swatch: string;
+  config: Omit<LightingConfig, 'preset'>;
+}
+
+export interface SceneStats {
+  triangles: number;
+  meshes: number;
+  widthMm: number;
+  heightMm: number;
+  thicknessMm: number;
+}
