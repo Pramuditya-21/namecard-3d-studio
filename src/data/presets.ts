@@ -26,6 +26,7 @@ export const DEFAULT_PS2_CUSTOMIZATION: Ps2Customization = {
   topLogoUrl: null,
   middleLogoUrl: null,
   bottomLogoUrl: null,
+  bottomLogoScale: 1,
   backLogoUrl: null,
   frontStickerUrl: null,
   backStickerUrl: null,

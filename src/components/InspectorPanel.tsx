@@ -732,61 +732,85 @@ export function InspectorPanel({
                 return (
                   <div
                     key={showKey}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.07] bg-white/[0.02] px-2.5 py-2"
+                    className="space-y-2 rounded-lg border border-white/[0.07] bg-white/[0.02] px-2.5 py-2"
                   >
-                    <div className="flex min-w-0 items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => updatePs2({ [showKey]: !visible })}
-                        title={visible ? `Hide ${label}` : `Show ${label}`}
-                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md border transition ${
-                          visible
-                            ? 'border-white/25 bg-white/10 text-white'
-                            : 'border-white/[0.06] bg-zinc-900 text-zinc-600'
-                        }`}
-                      >
-                        {visible ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
-                      </button>
-                      <div className="min-w-0">
-                        <div
-                          className={`truncate text-[11px] font-medium ${
-                            visible ? 'text-zinc-200' : 'text-zinc-500 line-through'
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => updatePs2({ [showKey]: !visible })}
+                          title={visible ? `Hide ${label}` : `Show ${label}`}
+                          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md border transition ${
+                            visible
+                              ? 'border-white/25 bg-white/10 text-white'
+                              : 'border-white/[0.06] bg-zinc-900 text-zinc-600'
                           }`}
                         >
-                          {label}
+                          {visible ? (
+                            <Eye className="h-3.5 w-3.5" />
+                          ) : (
+                            <EyeOff className="h-3.5 w-3.5" />
+                          )}
+                        </button>
+                        <div className="min-w-0">
+                          <div
+                            className={`truncate text-[11px] font-medium ${
+                              visible ? 'text-zinc-200' : 'text-zinc-500 line-through'
+                            }`}
+                          >
+                            {label}
+                          </div>
+                          <div className="truncate text-[9.5px] text-zinc-500">
+                            {url ? 'Custom SVG / PNG active' : sub}
+                          </div>
                         </div>
-                        <div className="truncate text-[9.5px] text-zinc-500">
-                          {url ? 'Custom SVG / PNG active' : sub}
-                        </div>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-1">
+                        {url ? (
+                          <>
+                            <div className="flex h-6 w-6 items-center justify-center rounded border border-white/15 bg-zinc-900 p-0.5">
+                              <img
+                                src={url}
+                                alt={label}
+                                className="max-h-full max-w-full object-contain"
+                              />
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => updatePs2({ [urlKey]: null })}
+                              title="Reset to default"
+                              className="rounded-md border border-red-500/25 bg-red-500/10 p-1.5 text-red-300 transition hover:bg-red-500/20"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => ref.current?.click()}
+                            className="flex items-center gap-1 rounded-md border border-white/12 bg-white/[0.06] px-2 py-1 text-[10px] font-medium text-zinc-200 transition hover:bg-white/[0.14]"
+                          >
+                            <Upload className="h-2.5 w-2.5" />
+                            SVG
+                          </button>
+                        )}
                       </div>
                     </div>
 
-                    <div className="flex shrink-0 items-center gap-1">
-                      {url ? (
-                        <>
-                          <div className="flex h-6 w-6 items-center justify-center rounded border border-white/15 bg-zinc-900 p-0.5">
-                            <img src={url} alt={label} className="max-h-full max-w-full object-contain" />
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => updatePs2({ [urlKey]: null })}
-                            title="Reset to default"
-                            className="rounded-md border border-red-500/25 bg-red-500/10 p-1.5 text-red-300 transition hover:bg-red-500/20"
-                          >
-                            <Trash2 className="h-3 w-3" />
-                          </button>
-                        </>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => ref.current?.click()}
-                          className="flex items-center gap-1 rounded-md border border-white/12 bg-white/[0.06] px-2 py-1 text-[10px] font-medium text-zinc-200 transition hover:bg-white/[0.14]"
-                        >
-                          <Upload className="h-2.5 w-2.5" />
-                          SVG
-                        </button>
-                      )}
-                    </div>
+                    {showKey === 'showBottomLogo' && visible && (
+                      <div className="border-t border-white/[0.06] pt-2">
+                        <SliderRow
+                          label="Bottom Logo Size"
+                          value={cardData.ps2.bottomLogoScale ?? 1}
+                          min={0.4}
+                          max={2.2}
+                          step={0.05}
+                          unit="×"
+                          onChange={(bottomLogoScale) => updatePs2({ bottomLogoScale })}
+                        />
+                      </div>
+                    )}
                   </div>
                 );
               })}

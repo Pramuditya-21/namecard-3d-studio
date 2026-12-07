@@ -1680,6 +1680,7 @@ export function generateCardTextures(
 
       // 8. Bottom Center Logo Slot (`SONY` or custom SVG/PNG or custom text, or hidden!)
       const botY = h * 0.908;
+      const botScale = Math.max(0.35, Math.min(2.4, ps2.bottomLogoScale ?? 1));
       if (ps2.showBottomLogo) {
         if (ps2Img?.bottomLogo) {
           drawPs2LogoSlotImage(
@@ -1689,19 +1690,20 @@ export function generateCardTextures(
             fRCtx,
             w * 0.5,
             botY,
-            w * 0.44,
-            h * 0.068,
+            w * 0.44 * botScale,
+            h * 0.072 * botScale,
             primaryInk,
             false
           );
         } else {
           const bWord = (ps2.bottomText || 'SONY').trim();
           if (bWord) {
-            const bSz = Math.min(54, Math.max(24, (440 / Math.max(4, bWord.length)) * 1.1));
+            const bSz =
+              Math.min(54, Math.max(24, (440 / Math.max(4, bWord.length)) * 1.1)) * botScale;
             drawChromeCavityText(fACtx, fHCtx, fRCtx, bWord.toUpperCase(), w * 0.5, botY, {
               font: `800 ${Math.round(bSz * sp)}px Georgia, "Times New Roman", serif`,
               cavityColor: primaryInk,
-              rimWidth: 4.0 * sp,
+              rimWidth: 4.0 * sp * Math.sqrt(botScale),
               bevelBlur: 3.0 * sp,
             });
           }

@@ -52,6 +52,7 @@ export interface Ps2Customization {
   topLogoUrl: string | null;
   middleLogoUrl: string | null;
   bottomLogoUrl: string | null;
+  bottomLogoScale: number;
   backLogoUrl: string | null;
 
   // Replaceable 2:1 Stickers (Front & Back)
