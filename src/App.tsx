@@ -625,6 +625,43 @@ export default function App() {
 
             <div className="mx-1 h-4 w-px bg-white/12" />
 
+            {/* PS2 Quick Live Status Lamp Toggle right in the Stage Dock (also works in Present Mode!) */}
+            {presetId === 'ps2' && (
+              <>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCardData((prev) => ({
+                      ...prev,
+                      ps2: {
+                        ...prev.ps2,
+                        availabilityStatus:
+                          prev.ps2.availabilityStatus === 'unavailable'
+                            ? 'available'
+                            : 'unavailable',
+                      },
+                    }))
+                  }
+                  title="Toggle Availability Status LED Lamp (Green = Available / Red = Not Available)"
+                  className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-semibold transition ${
+                    cardData.ps2.availabilityStatus !== 'unavailable'
+                      ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-100 hover:bg-emerald-500/30'
+                      : 'border-rose-400/50 bg-rose-500/20 text-rose-100 hover:bg-rose-500/30'
+                  }`}
+                >
+                  <span
+                    className={`h-2 w-2 rounded-full ${
+                      cardData.ps2.availabilityStatus !== 'unavailable'
+                        ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]'
+                        : 'bg-rose-500 shadow-[0_0_8px_#f43f5e]'
+                    }`}
+                  />
+                  {cardData.ps2.availabilityStatus !== 'unavailable' ? 'Avail' : 'Not Avail'}
+                </button>
+                <div className="mx-1 h-4 w-px bg-white/12" />
+              </>
+            )}
+
             {/* Interactive Hanging Lanyard Physics Toggle */}
             <button
               type="button"

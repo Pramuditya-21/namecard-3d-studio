@@ -167,7 +167,9 @@ export async function exportCardToGlb(
     presetId,
     exportMaterial,
     textures,
-    layoutMode
+    layoutMode,
+    data.ps2,
+    true
   );
   const stats = computeGroupStats(cardGroup, presetId, exportMaterial.thickness);
 

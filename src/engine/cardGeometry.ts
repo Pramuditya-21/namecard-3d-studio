@@ -1,6 +1,11 @@
 import * as THREE from 'three';
 import { CARD_PRESETS } from '../data/presets';
-import { MaterialConfig, PresetId, ShowcaseLayout } from '../types/card';
+import {
+  MaterialConfig,
+  PresetId,
+  Ps2Customization,
+  ShowcaseLayout,
+} from '../types/card';
 import { GeneratedCardTextures } from './proceduralTextures';
 
 /**
@@ -78,17 +83,76 @@ function createPs2CartridgeShape(w: number, h: number, r: number): THREE.Shape {
 }
 
 /**
+ * Builds a real glowing 3D recessed hardware LED indicator lamp (machined chrome bezel ring +
+ * high-HDR emissive domed lens + subtle real PointLight casting green/red light onto the metal!).
+ */
+function createGlowingLedLamp(
+  isAvailable: boolean,
+  radius: number,
+  bezelMat: THREE.Material,
+  name: string,
+  includePointLight = true
+): THREE.Group {
+  const g = new THREE.Group();
+  g.name = name;
+
+  const ledColor = new THREE.Color(isAvailable ? '#22ff66' : '#ff2442');
+
+  // Machined metallic bezel collar around the LED
+  const collar = new THREE.Mesh(
+    new THREE.TorusGeometry(radius * 1.18, radius * 0.24, 14, 28),
+    bezelMat
+  );
+  collar.position.z = radius * 0.1;
+  g.add(collar);
+
+  // Glowing domed glass LED lens (`toneMapped: false` drives smooth real UnrealBloomPass halo!)
+  const lensMat = new THREE.MeshStandardMaterial({
+    color: ledColor,
+    emissive: ledColor,
+    emissiveIntensity: isAvailable ? 3.4 : 3.8,
+    roughness: 0.12,
+    metalness: 0.05,
+    toneMapped: false,
+  });
+  const lens = new THREE.Mesh(
+    new THREE.SphereGeometry(radius, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.58),
+    lensMat
+  );
+  lens.name = 'PS2StatusLedLens';
+  lens.rotation.x = Math.PI / 2;
+  lens.scale.set(1, 0.72, 1);
+  lens.position.z = 0.002;
+  g.add(lens);
+
+  // Subtle physical PointLight so the lamp actually illuminates the chrome shell around it!
+  if (includePointLight) {
+    const light = new THREE.PointLight(ledColor, 0.75, 1.45, 2);
+    light.name = 'PS2StatusLedLight';
+    light.position.set(0, 0, 0.14);
+    g.add(light);
+  }
+
+  return g;
+}
+
+/**
  * Builds authentic 3D PlayStation 2 cartridge hardware:
  * - Recessed top edge connector bay with 8 brushed gold contact pins
  * - 2 countersunk 3D Phillips screws on the top-left & top-right of the back shell
  * - Subtle 3D chamfered metallic lip framing the recessed 2:1 front & back sticker bays
+ * - Real 3D glowing green/red Availability Status LED Lamps on Front Header & Back Sticker!
  */
 function createPs2HardwareDetails(
   w: number,
   h: number,
+  faceW: number,
+  faceH: number,
   depth: number,
   actualHalfZ: number,
-  material: MaterialConfig
+  material: MaterialConfig,
+  ps2?: Ps2Customization,
+  forExport = false
 ): THREE.Group {
   const group = new THREE.Group();
   group.name = 'PS2CartridgeHardware';
@@ -113,28 +177,57 @@ function createPs2HardwareDetails(
   });
 
   // 1. Top Edge Cartridge Connector Slot + 8 Gold Contact Pins
-  const slotW = w * 0.74;
-  const slotDepth = depth * 0.44;
-  const connectorHousing = new THREE.Mesh(
-    new THREE.BoxGeometry(slotW, 0.045, slotDepth),
-    darkCavityMat
-  );
-  connectorHousing.name = 'PS2TopConnectorSlot';
-  connectorHousing.position.set(0, h * 0.5 - 0.008, 0);
-  group.add(connectorHousing);
-
-  // Subtle metallic divider guide inside connector slot + 8 gold contact fingers
-  const pinCount = 8;
-  const pinSpan = slotW * 0.84;
-  for (let i = 0; i < pinCount; i++) {
-    const px = -pinSpan * 0.5 + (i / (pinCount - 1)) * pinSpan;
-    const pin = new THREE.Mesh(
-      new THREE.BoxGeometry(0.068, 0.048, slotDepth * 0.42),
-      goldPinMat
+  if (material.showHardware) {
+    const slotW = w * 0.74;
+    const slotDepth = depth * 0.44;
+    const connectorHousing = new THREE.Mesh(
+      new THREE.BoxGeometry(slotW, 0.045, slotDepth),
+      darkCavityMat
     );
-    pin.name = `GoldPin_${i + 1}`;
-    pin.position.set(px, h * 0.5 - 0.006, 0);
-    group.add(pin);
+    connectorHousing.name = 'PS2TopConnectorSlot';
+    connectorHousing.position.set(0, h * 0.5 - 0.008, 0);
+    group.add(connectorHousing);
+
+    const pinCount = 8;
+    const pinSpan = slotW * 0.84;
+    for (let i = 0; i < pinCount; i++) {
+      const px = -pinSpan * 0.5 + (i / (pinCount - 1)) * pinSpan;
+      const pin = new THREE.Mesh(
+        new THREE.BoxGeometry(0.068, 0.048, slotDepth * 0.42),
+        goldPinMat
+      );
+      pin.name = `GoldPin_${i + 1}`;
+      pin.position.set(px, h * 0.5 - 0.006, 0);
+      group.add(pin);
+    }
+
+    // Subtle 3D Machined Perimeter Frame Walls around the Front & Back 2:1 Sticker Bays
+    const bayW = w * 0.865;
+    const bayH = bayW * 0.5;
+    const bayY = -0.16325 * h;
+    const frameOuter = createRoundedRectShape(bayW + 0.04, bayH + 0.04, 0.06);
+    const frameInner = createRoundedRectShape(bayW - 0.01, bayH - 0.01, 0.045);
+    frameOuter.holes.push(frameInner);
+
+    const lipGeo = new THREE.ExtrudeGeometry(frameOuter, {
+      depth: 0.014,
+      bevelEnabled: true,
+      bevelSize: 0.007,
+      bevelThickness: 0.007,
+      bevelSegments: 2,
+      curveSegments: 16,
+    });
+
+    const frontLip = new THREE.Mesh(lipGeo, metalMat);
+    frontLip.name = 'PS2FrontStickerBezel';
+    frontLip.position.set(0, bayY, actualHalfZ - 0.004);
+    group.add(frontLip);
+
+    const backLip = new THREE.Mesh(lipGeo, metalMat);
+    backLip.name = 'PS2BackStickerBezel';
+    backLip.rotation.y = Math.PI;
+    backLip.position.set(0, bayY, -actualHalfZ + 0.004);
+    group.add(backLip);
   }
 
   // 2. Two 3D Countersunk Phillips Head Screws on Back Face (Image 1 back!)
@@ -147,14 +240,12 @@ function createPs2HardwareDetails(
       const screwGroup = new THREE.Group();
       screwGroup.name = `PS2BackScrew_${idx + 1}`;
 
-      // Outer countersunk metallic collar ring
       const collar = new THREE.Mesh(
         new THREE.TorusGeometry(0.095, 0.018, 12, 28),
         metalMat
       );
       screwGroup.add(collar);
 
-      // Recessed screw head
       const head = new THREE.Mesh(
         new THREE.CylinderGeometry(0.082, 0.082, 0.024, 24),
         metalMat
@@ -163,7 +254,6 @@ function createPs2HardwareDetails(
       head.position.z = -0.004;
       screwGroup.add(head);
 
-      // Phillips '+' cross groove
       const slotH = new THREE.Mesh(
         new THREE.BoxGeometry(0.095, 0.022, 0.014),
         darkCavityMat
@@ -184,33 +274,43 @@ function createPs2HardwareDetails(
     });
   }
 
-  // 3. Subtle 3D Machined Perimeter Frame Walls around the Front & Back 2:1 Sticker Bays
-  const bayW = w * 0.865;
-  const bayH = bayW * 0.5;
-  const bayY = -0.16325 * h;
-  const frameOuter = createRoundedRectShape(bayW + 0.04, bayH + 0.04, 0.06);
-  const frameInner = createRoundedRectShape(bayW - 0.01, bayH - 0.01, 0.045);
-  frameOuter.holes.push(frameInner);
+  // 3. Real 3D Glowing Green/Red Availability Status LED Lamps!
+  const isAvailable = (ps2?.availabilityStatus ?? 'available') !== 'unavailable';
 
-  const lipGeo = new THREE.ExtrudeGeometry(frameOuter, {
-    depth: 0.014,
-    bevelEnabled: true,
-    bevelSize: 0.007,
-    bevelThickness: 0.007,
-    bevelSegments: 2,
-    curveSegments: 16,
-  });
+  // Front Top-Left Status Lamp (aligned exactly with canvas `u = 0.195, cy = 0.142`)
+  if (ps2?.showFrontStatusLamp) {
+    const frontLed = createGlowingLedLamp(
+      isAvailable,
+      0.068,
+      metalMat,
+      'PS2FrontStatusLamp',
+      !forExport
+    );
+    frontLed.position.set(
+      (0.195 - 0.5) * faceW,
+      (0.5 - 0.142) * faceH,
+      actualHalfZ + 0.001
+    );
+    group.add(frontLed);
+  }
 
-  const frontLip = new THREE.Mesh(lipGeo, metalMat);
-  frontLip.name = 'PS2FrontStickerBezel';
-  frontLip.position.set(0, bayY, actualHalfZ - 0.004);
-  group.add(frontLip);
-
-  const backLip = new THREE.Mesh(lipGeo, metalMat);
-  backLip.name = 'PS2BackStickerBezel';
-  backLip.rotation.y = Math.PI;
-  backLip.position.set(0, bayY, -actualHalfZ + 0.004);
-  group.add(backLip);
+  // Back Bottom-Right Sticker Status Lamp (aligned exactly with canvas `u = 0.455, cy = 0.766`)
+  if (ps2?.showBackStatusLamp && !ps2?.backStickerUrl) {
+    const backLed = createGlowingLedLamp(
+      isAvailable,
+      0.052,
+      metalMat,
+      'PS2BackStatusLamp',
+      !forExport
+    );
+    backLed.rotation.y = Math.PI;
+    backLed.position.set(
+      (0.5 - 0.455) * faceW,
+      (0.5 - 0.766) * faceH,
+      -actualHalfZ - 0.001
+    );
+    group.add(backLed);
+  }
 
   return group;
 }
@@ -957,7 +1057,9 @@ export function buildCardGroup(
   presetId: PresetId,
   material: MaterialConfig,
   textures: GeneratedCardTextures,
-  forPhysicsMode = false
+  forPhysicsMode = false,
+  ps2?: Ps2Customization,
+  forExport = false
 ): THREE.Group {
   const preset = CARD_PRESETS[presetId];
   const { width: w, height: h } = preset.dimensions;
@@ -1288,8 +1390,20 @@ export function buildCardGroup(
     }
   }
 
-  if (presetId === 'ps2' && material.showHardware) {
-    root.add(createPs2HardwareDetails(w, h, depth, actualHalfZ, material));
+  if (presetId === 'ps2') {
+    root.add(
+      createPs2HardwareDetails(
+        w,
+        h,
+        faceW,
+        faceH,
+        depth,
+        actualHalfZ,
+        material,
+        ps2,
+        forExport
+      )
+    );
   }
 
   if (presetId === 'prism' && material.showHardware) {
@@ -1353,23 +1467,24 @@ export function buildShowcaseGroup(
   presetId: PresetId,
   material: MaterialConfig,
   textures: GeneratedCardTextures,
-  layoutMode: ShowcaseLayout
+  layoutMode: ShowcaseLayout,
+  ps2?: Ps2Customization,
+  forExport = false
 ): THREE.Group {
   if (layoutMode === 'single') {
-    return buildCardGroup(presetId, material, textures);
+    return buildCardGroup(presetId, material, textures, false, ps2, forExport);
   }
 
   const container = new THREE.Group();
   container.name = `NamecardDualShowcase_${presetId}`;
 
   const preset = CARD_PRESETS[presetId];
-  const frontCard = buildCardGroup(presetId, material, textures);
+  const frontCard = buildCardGroup(presetId, material, textures, false, ps2, forExport);
   frontCard.name = `FrontCard_${presetId}`;
 
-  // Back card omits hanging lanyard clutter in dual mode if vertical so composition stays razor-clean
   const backMatCfg: MaterialConfig =
     presetId === 'm22' ? { ...material, showBackCard: false } : material;
-  const backCard = buildCardGroup(presetId, backMatCfg, textures);
+  const backCard = buildCardGroup(presetId, backMatCfg, textures, false, ps2, forExport);
   backCard.name = `BackCard_${presetId}`;
 
   if (preset.aspect === 'horizontal') {

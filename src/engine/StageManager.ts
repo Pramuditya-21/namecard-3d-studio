@@ -425,7 +425,7 @@ export class StageManager {
 
     if (useHang) {
       // Build card cleanly prepared for physical hanging lanyard (swivel clasp/slot only)
-      group = buildCardGroup(presetId, material, textures, true);
+      group = buildCardGroup(presetId, material, textures, true, data.ps2, false);
       const physCfg = getPhysicsLanyardConfig(presetId, material, textures);
 
       // Place ceiling anchor just above the top edge of viewport so strap rises smoothly off-screen,
@@ -455,7 +455,7 @@ export class StageManager {
         physics.applyEntranceImpulse();
       }
     } else {
-      group = buildShowcaseGroup(presetId, material, textures, layoutMode);
+      group = buildShowcaseGroup(presetId, material, textures, layoutMode, data.ps2, false);
       const hasTallLanyard =
         (presetId === 'beyond' || presetId === 'm22' || presetId === 'esco') &&
         material.showHardware;
@@ -780,6 +780,21 @@ export class StageManager {
       this.sceneConfig.handTilt ? this.pointerTarget.y : 0,
       0.085
     );
+
+    // Subtle alive LED indicator lamp breathing glow on PS2 status lamps
+    if (this.activeCardGroup && this.activePresetId === 'ps2') {
+      const pulse = 0.86 + 0.14 * Math.sin(elapsed * 2.8);
+      this.activeCardGroup.traverse((obj) => {
+        if (obj instanceof THREE.Mesh && obj.name === 'PS2StatusLedLens') {
+          const mat = obj.material as THREE.MeshStandardMaterial;
+          if (mat && 'emissiveIntensity' in mat) {
+            mat.emissiveIntensity = 3.9 * pulse;
+          }
+        } else if (obj instanceof THREE.PointLight && obj.name === 'PS2StatusLedLight') {
+          obj.intensity = 0.78 * pulse;
+        }
+      });
+    }
 
     // Step Verlet hanging lanyard & swivel card physics!
     if (this.lanyardPhysics) {

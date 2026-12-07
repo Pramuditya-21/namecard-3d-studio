@@ -1467,49 +1467,101 @@ export function generateCardTextures(
         fACtx.restore();
       });
 
-      // 2. Top-Left Logo Slot (PS emblem or custom uploaded SVG/PNG, or hidden!)
-      const headerY = h * 0.14;
-      if (ps2.showTopLogo) {
-        if (ps2Img?.topLogo) {
-          drawPs2LogoSlotImage(
-            ps2Img.topLogo,
-            fACtx,
-            fHCtx,
-            fRCtx,
-            w * 0.2,
-            headerY,
-            w * 0.24,
-            h * 0.095,
-            primaryInk,
-            false
+      // 2 & 3. Top Header Row: Either Live Availability Status Lamp OR Classic PS Logo + Title
+      const headerY = h * 0.142;
+      const isAvail = ps2.availabilityStatus !== 'unavailable';
+      const ledColorHex = isAvail ? '#22ff66' : '#ff2945';
+
+      if (ps2.showFrontStatusLamp) {
+        // Recessed machined LED socket ring + subtle colored light spill halo on the chrome shell!
+        const ledX = w * 0.195;
+        const sockR = 24 * sp;
+
+        fHCtx.save();
+        fHCtx.strokeStyle = 'rgb(212,212,212)';
+        fHCtx.lineWidth = 7 * sp;
+        fHCtx.filter = 'blur(2.5px)';
+        fHCtx.beginPath();
+        fHCtx.arc(ledX, headerY, sockR + 4 * sp, 0, Math.PI * 2);
+        fHCtx.stroke();
+        fHCtx.fillStyle = 'rgb(22,22,22)';
+        fHCtx.filter = 'none';
+        fHCtx.beginPath();
+        fHCtx.arc(ledX, headerY, sockR, 0, Math.PI * 2);
+        fHCtx.fill();
+        fHCtx.restore();
+
+        // Ambient colored glow spill onto surrounding chrome
+        const spill = fACtx.createRadialGradient(ledX, headerY, sockR * 0.4, ledX, headerY, sockR * 3.4);
+        spill.addColorStop(0, isAvail ? 'rgba(34,255,102,0.55)' : 'rgba(255,41,69,0.55)');
+        spill.addColorStop(0.42, isAvail ? 'rgba(34,255,102,0.16)' : 'rgba(255,41,69,0.16)');
+        spill.addColorStop(1, 'rgba(0,0,0,0)');
+        fACtx.save();
+        fACtx.fillStyle = spill;
+        fACtx.fillRect(ledX - sockR * 3.5, headerY - sockR * 3.5, sockR * 7, sockR * 7);
+        fACtx.restore();
+
+        // Carved status label right next to the glowing LED lamp
+        const statusText = (
+          isAvail ? ps2.availableLabel || 'AVAILABLE' : ps2.unavailableLabel || 'NOT AVAILABLE'
+        )
+          .trim()
+          .toUpperCase();
+        const maxStatusW = w * 0.62;
+        const stSz = Math.min(50, Math.max(26, (maxStatusW / Math.max(7, statusText.length)) * 1.48));
+        drawChromeCavityText(fACtx, fHCtx, fRCtx, statusText, w * 0.275, headerY + 2 * sp, {
+          font: `700 ${Math.round(stSz * sp)}px "Space Grotesk", "Inter", sans-serif`,
+          align: 'left',
+          cavityColor: primaryInk,
+          rimWidth: 3.6 * sp,
+          bevelBlur: 2.6 * sp,
+        });
+      } else {
+        if (ps2.showTopLogo) {
+          if (ps2Img?.topLogo) {
+            drawPs2LogoSlotImage(
+              ps2Img.topLogo,
+              fACtx,
+              fHCtx,
+              fRCtx,
+              w * 0.2,
+              headerY,
+              w * 0.24,
+              h * 0.095,
+              primaryInk,
+              false
+            );
+          } else {
+            drawDefaultPsEmblem(
+              fACtx,
+              fHCtx,
+              fRCtx,
+              w * 0.2,
+              headerY,
+              116 * sp,
+              isDarkBase ? accentInk : primaryInk
+            );
+          }
+        }
+
+        const titleStr = (ps2.headerTitle || '').trim();
+        if (titleStr) {
+          const titleX = ps2.showTopLogo ? w * 0.62 : w * 0.5;
+          const maxTitleW = ps2.showTopLogo ? w * 0.56 : w * 0.84;
+          const baseSz = Math.min(
+            54,
+            Math.max(26, (maxTitleW / Math.max(6, titleStr.length)) * 1.48)
           );
-        } else {
-          drawDefaultPsEmblem(
-            fACtx,
-            fHCtx,
-            fRCtx,
-            w * 0.2,
-            headerY,
-            116 * sp,
-            isDarkBase ? accentInk : primaryInk
-          );
+          drawChromeCavityText(fACtx, fHCtx, fRCtx, titleStr, titleX, headerY + 4 * sp, {
+            font: `700 ${Math.round(baseSz * sp)}px "Space Grotesk", "Inter", sans-serif`,
+            align: 'center',
+            cavityColor: isDarkBase ? accentInk : primaryInk,
+            rimWidth: 3.6 * sp,
+            bevelBlur: 2.8 * sp,
+          });
         }
       }
-
-      // 3. Top-Right Header Title (`PlayStation 2`, centered if top logo is hidden!)
-      const titleStr = (ps2.headerTitle || '').trim();
-      if (titleStr) {
-        const titleX = ps2.showTopLogo ? w * 0.62 : w * 0.5;
-        const maxTitleW = ps2.showTopLogo ? w * 0.56 : w * 0.84;
-        const baseSz = Math.min(54, Math.max(26, (maxTitleW / Math.max(6, titleStr.length)) * 1.48));
-        drawChromeCavityText(fACtx, fHCtx, fRCtx, titleStr, titleX, headerY + 4 * sp, {
-          font: `700 ${Math.round(baseSz * sp)}px "Space Grotesk", "Inter", sans-serif`,
-          align: 'center',
-          cavityColor: isDarkBase ? accentInk : primaryInk,
-          rimWidth: 3.6 * sp,
-          bevelBlur: 2.8 * sp,
-        });
-      }
+      void ledColorHex;
 
       // 4. Hero Capacity Headline (`8MB` — styles leading digits oversized like authentic PS2!)
       const capStr = (ps2.capacity || '').trim();
@@ -1896,8 +1948,50 @@ export function generateCardTextures(
         bACtx.fillStyle = 'rgba(244,246,250,0.88)';
         bACtx.fillText(ps2.backStickerDate || '', bsX + 26 * sp, bsY + bsH - 42 * sp);
 
-        // Bottom-right Compliance Logos (`CE` + `N1158` check mark OR custom uploaded SVG/PNG, or hidden!)
-        if (ps2.showBackLogos) {
+        // Bottom-right: Either Live Availability Status Lamp OR Classic CE/N1158 Compliance Logos!
+        if (ps2.showBackStatusLamp) {
+          const isAvailBack = ps2.availabilityStatus !== 'unavailable';
+          const statusStr = (
+            isAvailBack
+              ? ps2.availableLabel || 'AVAILABLE'
+              : ps2.unavailableLabel || 'NOT AVAILABLE'
+          )
+            .trim()
+            .toUpperCase();
+
+          // Exact normalized lamp center matching 3D LED dome (`u = 0.455`, `cy = 0.766 * h`)
+          const lampCx = w * 0.455;
+          const lampCy = h * 0.766;
+
+          // Subtle luminous colored halo painted onto dark metallic sticker around the 3D LED
+          const glowR = 52 * sp;
+          const glow = bACtx.createRadialGradient(lampCx, lampCy, 4 * sp, lampCx, lampCy, glowR);
+          glow.addColorStop(
+            0,
+            isAvailBack ? 'rgba(34,255,102,0.68)' : 'rgba(255,41,69,0.68)'
+          );
+          glow.addColorStop(
+            0.4,
+            isAvailBack ? 'rgba(34,255,102,0.2)' : 'rgba(255,41,69,0.2)'
+          );
+          glow.addColorStop(1, 'rgba(0,0,0,0)');
+          bACtx.fillStyle = glow;
+          bACtx.fillRect(lampCx - glowR, lampCy - glowR, glowR * 2, glowR * 2);
+
+          // Tiny crisp STATUS eyebrow above status label
+          bACtx.textAlign = 'left';
+          bACtx.textBaseline = 'middle';
+          bACtx.fillStyle = isAvailBack ? 'rgba(134,239,172,0.85)' : 'rgba(252,165,165,0.85)';
+          bACtx.font = `600 ${Math.round(13.5 * sp)}px "JetBrains Mono", monospace`;
+          bACtx.fillText('STATUS', w * 0.505, lampCy - 28 * sp);
+
+          // Main AVAILABLE / NOT AVAILABLE text right beside the glowing 3D lamp
+          const maxLblW = w * 0.39;
+          const lblSz = Math.min(31, Math.max(19, (maxLblW / Math.max(8, statusStr.length)) * 1.5));
+          bACtx.fillStyle = '#f8fafc';
+          bACtx.font = `700 ${Math.round(lblSz * sp)}px "Space Grotesk", "Inter", sans-serif`;
+          bACtx.fillText(statusStr, w * 0.505, lampCy + 2 * sp);
+        } else if (ps2.showBackLogos) {
           if (ps2Img?.backLogo) {
             drawPs2LogoSlotImage(
               ps2Img.backLogo,

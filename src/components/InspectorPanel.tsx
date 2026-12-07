@@ -505,6 +505,106 @@ export function InspectorPanel({
         {/* =============================================================== */}
         {activeTab === 'content' && presetId === 'ps2' && (
           <>
+            {/* Live Availability Status LED Lamp Control (Green = Available, Red = Not Available) */}
+            <div className="space-y-3 rounded-xl border border-white/[0.11] bg-white/[0.03] p-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-white">
+                    <span
+                      className={`h-2.5 w-2.5 rounded-full ${
+                        cardData.ps2.availabilityStatus !== 'unavailable'
+                          ? 'bg-emerald-400 shadow-[0_0_10px_#34d399]'
+                          : 'bg-rose-500 shadow-[0_0_10px_#f43f5e]'
+                      }`}
+                    />
+                    Availability Status Lamp
+                  </div>
+                  <div className="text-[10px] text-zinc-400">
+                    Glowing 3D LED indicator (Green = Avail · Red = Not)
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => updatePs2({ availabilityStatus: 'available' })}
+                  className={`flex items-center justify-center gap-2 rounded-lg border py-2 text-xs font-semibold transition ${
+                    cardData.ps2.availabilityStatus !== 'unavailable'
+                      ? 'border-emerald-400/70 bg-emerald-500/20 text-emerald-100 shadow-[0_0_18px_rgba(16,185,129,0.22)]'
+                      : 'border-white/[0.07] bg-white/[0.02] text-zinc-400 hover:border-white/15 hover:text-zinc-200'
+                  }`}
+                >
+                  <span className="h-2.5 w-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
+                  Available
+                </button>
+                <button
+                  type="button"
+                  onClick={() => updatePs2({ availabilityStatus: 'unavailable' })}
+                  className={`flex items-center justify-center gap-2 rounded-lg border py-2 text-xs font-semibold transition ${
+                    cardData.ps2.availabilityStatus === 'unavailable'
+                      ? 'border-rose-400/70 bg-rose-500/20 text-rose-100 shadow-[0_0_18px_rgba(244,63,94,0.25)]'
+                      : 'border-white/[0.07] bg-white/[0.02] text-zinc-400 hover:border-white/15 hover:text-zinc-200'
+                  }`}
+                >
+                  <span className="h-2.5 w-2.5 rounded-full bg-rose-500 shadow-[0_0_8px_#f43f5e]" />
+                  Not Available
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    updatePs2({ showFrontStatusLamp: !cardData.ps2.showFrontStatusLamp })
+                  }
+                  className={`rounded-lg border px-2 py-1.5 text-[10.5px] font-medium transition ${
+                    cardData.ps2.showFrontStatusLamp
+                      ? 'border-white/50 bg-white/12 text-white'
+                      : 'border-white/[0.06] bg-white/[0.02] text-zinc-500 hover:text-zinc-300'
+                  }`}
+                >
+                  Front Header: {cardData.ps2.showFrontStatusLamp ? 'Lamp ON' : 'Classic'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    updatePs2({ showBackStatusLamp: !cardData.ps2.showBackStatusLamp })
+                  }
+                  className={`rounded-lg border px-2 py-1.5 text-[10.5px] font-medium transition ${
+                    cardData.ps2.showBackStatusLamp
+                      ? 'border-white/50 bg-white/12 text-white'
+                      : 'border-white/[0.06] bg-white/[0.02] text-zinc-500 hover:text-zinc-300'
+                  }`}
+                >
+                  Back Sticker: {cardData.ps2.showBackStatusLamp ? 'Lamp ON' : 'CE/N1158'}
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <label className="block space-y-1">
+                  <span className="text-[10px] text-zinc-400">Green Label</span>
+                  <input
+                    type="text"
+                    value={cardData.ps2.availableLabel}
+                    placeholder="AVAILABLE"
+                    onChange={(e) => updatePs2({ availableLabel: e.target.value })}
+                    className="w-full rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 py-1.5 text-[11px] text-zinc-100 outline-none focus:border-emerald-400/50"
+                  />
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-[10px] text-zinc-400">Red Label</span>
+                  <input
+                    type="text"
+                    value={cardData.ps2.unavailableLabel}
+                    placeholder="NOT AVAILABLE"
+                    onChange={(e) => updatePs2({ unavailableLabel: e.target.value })}
+                    className="w-full rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 py-1.5 text-[11px] text-zinc-100 outline-none focus:border-rose-400/50"
+                  />
+                </label>
+              </div>
+            </div>
+
             {/* PS2 Dedicated 2:1 Replaceable Sticker Bays */}
             <div className="space-y-2.5 rounded-xl border border-white/[0.1] bg-white/[0.03] p-3">
               <div className="flex items-center justify-between gap-2">

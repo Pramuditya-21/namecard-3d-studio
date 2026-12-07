@@ -31,6 +31,11 @@ export const DEFAULT_PS2_CUSTOMIZATION: Ps2Customization = {
   frontStickerUrl: null,
   backStickerUrl: null,
   stickerGlossy: true,
+  availabilityStatus: 'available',
+  showFrontStatusLamp: true,
+  showBackStatusLamp: true,
+  availableLabel: 'AVAILABLE',
+  unavailableLabel: 'NOT AVAILABLE',
 };
 
 const EMPTY_ARTWORK = {

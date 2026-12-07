@@ -59,6 +59,13 @@ export interface Ps2Customization {
   frontStickerUrl: string | null;
   backStickerUrl: string | null;
   stickerGlossy: boolean;
+
+  // Live Availability Status Lamp (Green = Available, Red = Not Available)
+  availabilityStatus: 'available' | 'unavailable';
+  showFrontStatusLamp: boolean;
+  showBackStatusLamp: boolean;
+  availableLabel: string;
+  unavailableLabel: string;
 }
 
 export interface CardData {
