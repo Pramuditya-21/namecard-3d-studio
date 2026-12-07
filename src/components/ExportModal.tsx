@@ -46,7 +46,8 @@ export function ExportModal({
   onExportPng,
   onRecordSpinVideo,
 }: ExportModalProps) {
-  const defaultSlug = (cardData.brand || presetId)
+  const rawBrand = presetId === 'ps2' ? cardData.ps2.headerTitle || 'ps2-memory-card' : cardData.brand;
+  const defaultSlug = (rawBrand || presetId)
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');

@@ -10,6 +10,9 @@ import {
   ImagePlus,
   Copy,
   Square,
+  Eye,
+  EyeOff,
+  Sticker,
 } from 'lucide-react';
 import {
   CardData,
@@ -18,6 +21,7 @@ import {
   LightingPresetId,
   MaterialConfig,
   PresetId,
+  Ps2Customization,
   ShowcaseLayout,
 } from '../types/card';
 import { CARD_PRESETS, LIGHTING_LIST, PRESET_LIST } from '../data/presets';
@@ -51,6 +55,7 @@ interface InspectorPanelProps {
 }
 
 const FINISH_OPTIONS: { id: CardFinish; label: string }[] = [
+  { id: 'machined-chrome', label: 'Machined Chrome' },
   { id: 'brushed-metal', label: 'Brushed Metal' },
   { id: 'satin-anodized', label: 'Satin Anodized' },
   { id: 'raw-steel', label: 'Raw Scratched Steel' },
@@ -110,7 +115,49 @@ export function InspectorPanel({
   const logoInputRef = useRef<HTMLInputElement>(null);
   const frontArtInputRef = useRef<HTMLInputElement>(null);
   const backArtInputRef = useRef<HTMLInputElement>(null);
+  const ps2FrontStickerRef = useRef<HTMLInputElement>(null);
+  const ps2BackStickerRef = useRef<HTMLInputElement>(null);
+  const ps2TopLogoRef = useRef<HTMLInputElement>(null);
+  const ps2MidLogoRef = useRef<HTMLInputElement>(null);
+  const ps2BotLogoRef = useRef<HTMLInputElement>(null);
+  const ps2BackLogoRef = useRef<HTMLInputElement>(null);
   const activePreset = CARD_PRESETS[presetId];
+
+  const updatePs2 = (patch: Partial<Ps2Customization>) => {
+    onUpdateData({
+      ps2: {
+        ...cardData.ps2,
+        ...patch,
+      },
+    });
+  };
+
+  const handlePs2ImageFile = (
+    e: React.ChangeEvent<HTMLInputElement>,
+    field:
+      | 'frontStickerUrl'
+      | 'backStickerUrl'
+      | 'topLogoUrl'
+      | 'middleLogoUrl'
+      | 'bottomLogoUrl'
+      | 'backLogoUrl'
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        const showPatch: Partial<Ps2Customization> = {};
+        if (field === 'topLogoUrl') showPatch.showTopLogo = true;
+        if (field === 'middleLogoUrl') showPatch.showMiddleLogo = true;
+        if (field === 'bottomLogoUrl') showPatch.showBottomLogo = true;
+        if (field === 'backLogoUrl') showPatch.showBackLogos = true;
+        updatePs2({ [field]: reader.result, ...showPatch });
+      }
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
 
   const handleImageFile = (
     e: React.ChangeEvent<HTMLInputElement>,
@@ -133,15 +180,17 @@ export function InspectorPanel({
   );
 
   const hardwareLabel =
-    presetId === 'prism'
-      ? '3D Metallic Medallion'
-      : presetId === 'a24'
-        ? 'Iridescent Opal Window Inlay'
-        : presetId === 'esco'
-          ? 'Curved S-Ribbon Lanyard & Buckle'
-          : presetId === 'beyond'
-            ? 'Woven Ribbon Lanyard'
-            : 'Swivel Clasp & Leather Strap';
+    presetId === 'ps2'
+      ? 'Gold Connector Pins & Bezels'
+      : presetId === 'prism'
+        ? '3D Metallic Medallion'
+        : presetId === 'a24'
+          ? 'Iridescent Opal Window Inlay'
+          : presetId === 'esco'
+            ? 'Curved S-Ribbon Lanyard & Buckle'
+            : presetId === 'beyond'
+              ? 'Woven Ribbon Lanyard'
+              : 'Swivel Clasp & Leather Strap';
 
   return (
     <aside className="flex h-full w-[340px] shrink-0 flex-col border-l border-white/[0.08] bg-[#0B0B0E]/92 backdrop-blur-2xl">
@@ -183,7 +232,7 @@ export function InspectorPanel({
             <div>
               <div className="mb-2 flex items-center justify-between">
                 <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-zinc-500">
-                  8 Signature Presets
+                  9 Signature Presets
                 </span>
                 <button
                   type="button"
@@ -381,7 +430,7 @@ export function InspectorPanel({
                 label="Slab Thickness"
                 value={material.thickness * 25}
                 min={0.7}
-                max={6.5}
+                max={10.5}
                 step={0.1}
                 decimals={1}
                 unit=" mm"
@@ -399,7 +448,8 @@ export function InspectorPanel({
               />
             </div>
 
-            {(presetId === 'beyond' ||
+            {(presetId === 'ps2' ||
+              presetId === 'beyond' ||
               presetId === 'm22' ||
               presetId === 'prism' ||
               presetId === 'a24' ||
@@ -408,7 +458,8 @@ export function InspectorPanel({
               <div className="space-y-2">
                 <SectionLabel>3D Hardware Attachments</SectionLabel>
 
-                {(presetId === 'beyond' ||
+                {(presetId === 'ps2' ||
+                  presetId === 'beyond' ||
                   presetId === 'm22' ||
                   presetId === 'prism' ||
                   presetId === 'a24' ||
@@ -430,10 +481,14 @@ export function InspectorPanel({
                   />
                 )}
 
-                {(presetId === 'beyond' || presetId === 'kairos') && (
+                {(presetId === 'ps2' || presetId === 'beyond' || presetId === 'kairos') && (
                   <ToggleRow
                     label={
-                      presetId === 'beyond' ? 'CNC Torx Corner Screws' : 'Corner Steel Rivets'
+                      presetId === 'ps2'
+                        ? 'Back Phillips Head Screws'
+                        : presetId === 'beyond'
+                          ? 'CNC Torx Corner Screws'
+                          : 'Corner Steel Rivets'
                     }
                     description="3D machined physical fasteners"
                     checked={material.showRivets}
@@ -448,7 +503,365 @@ export function InspectorPanel({
         {/* =============================================================== */}
         {/* TAB 2: DESIGNER ARTWORK UPLOAD + CARD CONTENT                   */}
         {/* =============================================================== */}
-        {activeTab === 'content' && (
+        {activeTab === 'content' && presetId === 'ps2' && (
+          <>
+            {/* PS2 Dedicated 2:1 Replaceable Sticker Bays */}
+            <div className="space-y-2.5 rounded-xl border border-white/[0.1] bg-white/[0.03] p-3">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-white">
+                    <Sticker className="h-3.5 w-3.5" />
+                    PS2 Sticker Bays
+                  </div>
+                  <div className="text-[10px] text-zinc-400">
+                    Replace front & back label decals
+                  </div>
+                </div>
+                <span className="rounded-md border border-blue-400/30 bg-blue-500/15 px-2 py-0.5 font-mono-tech text-[9.5px] font-semibold text-blue-200">
+                  RATIO 2:1 · 1200×600
+                </span>
+              </div>
+
+              <input
+                ref={ps2FrontStickerRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                className="hidden"
+                onChange={(e) => handlePs2ImageFile(e, 'frontStickerUrl')}
+              />
+              <input
+                ref={ps2BackStickerRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                className="hidden"
+                onChange={(e) => handlePs2ImageFile(e, 'backStickerUrl')}
+              />
+
+              <div className="grid grid-cols-2 gap-2">
+                {/* Front Sticker 2:1 */}
+                <div className="relative overflow-hidden rounded-lg border border-dashed border-white/15 bg-black/35 p-2">
+                  {cardData.ps2.frontStickerUrl ? (
+                    <div className="space-y-1.5">
+                      <div className="aspect-[2/1] w-full overflow-hidden rounded bg-zinc-900">
+                        <img
+                          src={cardData.ps2.frontStickerUrl}
+                          alt="Front PS2 sticker"
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-medium text-zinc-200">Front 2:1</span>
+                        <button
+                          type="button"
+                          onClick={() => updatePs2({ frontStickerUrl: null })}
+                          className="rounded p-1 text-red-400 transition hover:bg-red-500/15"
+                          title="Remove front sticker"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => ps2FrontStickerRef.current?.click()}
+                      className="flex h-[74px] w-full flex-col items-center justify-center gap-1 text-zinc-400 transition hover:text-white"
+                    >
+                      <Upload className="h-3.5 w-3.5" />
+                      <span className="text-[11px] font-medium">Front Sticker</span>
+                      <span className="font-mono-tech text-[9px] text-zinc-500">2:1 · PNG/JPG</span>
+                    </button>
+                  )}
+                </div>
+
+                {/* Back Sticker 2:1 */}
+                <div className="relative overflow-hidden rounded-lg border border-dashed border-white/15 bg-black/35 p-2">
+                  {cardData.ps2.backStickerUrl ? (
+                    <div className="space-y-1.5">
+                      <div className="aspect-[2/1] w-full overflow-hidden rounded bg-zinc-900">
+                        <img
+                          src={cardData.ps2.backStickerUrl}
+                          alt="Back PS2 sticker"
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-medium text-zinc-200">Back 2:1</span>
+                        <button
+                          type="button"
+                          onClick={() => updatePs2({ backStickerUrl: null })}
+                          className="rounded p-1 text-red-400 transition hover:bg-red-500/15"
+                          title="Remove back sticker"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => ps2BackStickerRef.current?.click()}
+                      className="flex h-[74px] w-full flex-col items-center justify-center gap-1 text-zinc-400 transition hover:text-white"
+                    >
+                      <Upload className="h-3.5 w-3.5" />
+                      <span className="text-[11px] font-medium">Back Sticker</span>
+                      <span className="font-mono-tech text-[9px] text-zinc-500">2:1 · PNG/JPG</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <ToggleRow
+                label="Glossy Vinyl Sticker Finish"
+                description="High-gloss laminated decal vs matte print"
+                checked={cardData.ps2.stickerGlossy}
+                onChange={(stickerGlossy) => updatePs2({ stickerGlossy })}
+              />
+
+              {!cardData.ps2.frontStickerUrl && (
+                <label className="block space-y-1">
+                  <span className="text-[10px] text-zinc-400">
+                    Front Sticker Text (optional when blank)
+                  </span>
+                  <input
+                    type="text"
+                    value={cardData.ps2.frontStickerCaption}
+                    placeholder="e.g. SAVE DATA // VOL. 01"
+                    onChange={(e) => updatePs2({ frontStickerCaption: e.target.value })}
+                    className="w-full rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 py-1.5 text-xs text-zinc-100 placeholder-zinc-600 outline-none focus:border-white/35"
+                  />
+                </label>
+              )}
+            </div>
+
+            {/* PS2 All 4 Logo Slots (Independent Hide + SVG/PNG Replace!) */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-zinc-500">
+                  Logo Slots (Hide or Replace SVG)
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const anyVisible =
+                      cardData.ps2.showTopLogo ||
+                      cardData.ps2.showMiddleLogo ||
+                      cardData.ps2.showBottomLogo ||
+                      cardData.ps2.showBackLogos;
+                    updatePs2({
+                      showTopLogo: !anyVisible,
+                      showMiddleLogo: !anyVisible,
+                      showBottomLogo: !anyVisible,
+                      showBackLogos: !anyVisible,
+                    });
+                  }}
+                  className="text-[10px] font-medium text-zinc-400 transition hover:text-white"
+                >
+                  {cardData.ps2.showTopLogo ||
+                  cardData.ps2.showMiddleLogo ||
+                  cardData.ps2.showBottomLogo ||
+                  cardData.ps2.showBackLogos
+                    ? 'Hide All'
+                    : 'Show All'}
+                </button>
+              </div>
+
+              <input
+                ref={ps2TopLogoRef}
+                type="file"
+                accept="image/svg+xml,image/png,image/webp"
+                className="hidden"
+                onChange={(e) => handlePs2ImageFile(e, 'topLogoUrl')}
+              />
+              <input
+                ref={ps2MidLogoRef}
+                type="file"
+                accept="image/svg+xml,image/png,image/webp"
+                className="hidden"
+                onChange={(e) => handlePs2ImageFile(e, 'middleLogoUrl')}
+              />
+              <input
+                ref={ps2BotLogoRef}
+                type="file"
+                accept="image/svg+xml,image/png,image/webp"
+                className="hidden"
+                onChange={(e) => handlePs2ImageFile(e, 'bottomLogoUrl')}
+              />
+              <input
+                ref={ps2BackLogoRef}
+                type="file"
+                accept="image/svg+xml,image/png,image/webp"
+                className="hidden"
+                onChange={(e) => handlePs2ImageFile(e, 'backLogoUrl')}
+              />
+
+              {(
+                [
+                  {
+                    label: 'Top-Left Emblem',
+                    sub: 'Default: PS Icon',
+                    showKey: 'showTopLogo' as const,
+                    urlKey: 'topLogoUrl' as const,
+                    ref: ps2TopLogoRef,
+                  },
+                  {
+                    label: 'Middle Badge',
+                    sub: 'Default: MAGICGATE',
+                    showKey: 'showMiddleLogo' as const,
+                    urlKey: 'middleLogoUrl' as const,
+                    ref: ps2MidLogoRef,
+                  },
+                  {
+                    label: 'Bottom Wordmark',
+                    sub: 'Default: SONY',
+                    showKey: 'showBottomLogo' as const,
+                    urlKey: 'bottomLogoUrl' as const,
+                    ref: ps2BotLogoRef,
+                  },
+                  {
+                    label: 'Back Compliance Mark',
+                    sub: 'Default: CE + N1158',
+                    showKey: 'showBackLogos' as const,
+                    urlKey: 'backLogoUrl' as const,
+                    ref: ps2BackLogoRef,
+                  },
+                ] as const
+              ).map(({ label, sub, showKey, urlKey, ref }) => {
+                const visible = cardData.ps2[showKey];
+                const url = cardData.ps2[urlKey];
+                return (
+                  <div
+                    key={showKey}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.07] bg-white/[0.02] px-2.5 py-2"
+                  >
+                    <div className="flex min-w-0 items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => updatePs2({ [showKey]: !visible })}
+                        title={visible ? `Hide ${label}` : `Show ${label}`}
+                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md border transition ${
+                          visible
+                            ? 'border-white/25 bg-white/10 text-white'
+                            : 'border-white/[0.06] bg-zinc-900 text-zinc-600'
+                        }`}
+                      >
+                        {visible ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+                      </button>
+                      <div className="min-w-0">
+                        <div
+                          className={`truncate text-[11px] font-medium ${
+                            visible ? 'text-zinc-200' : 'text-zinc-500 line-through'
+                          }`}
+                        >
+                          {label}
+                        </div>
+                        <div className="truncate text-[9.5px] text-zinc-500">
+                          {url ? 'Custom SVG / PNG active' : sub}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-1">
+                      {url ? (
+                        <>
+                          <div className="flex h-6 w-6 items-center justify-center rounded border border-white/15 bg-zinc-900 p-0.5">
+                            <img src={url} alt={label} className="max-h-full max-w-full object-contain" />
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => updatePs2({ [urlKey]: null })}
+                            title="Reset to default"
+                            className="rounded-md border border-red-500/25 bg-red-500/10 p-1.5 text-red-300 transition hover:bg-red-500/20"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => ref.current?.click()}
+                          className="flex items-center gap-1 rounded-md border border-white/12 bg-white/[0.06] px-2 py-1 text-[10px] font-medium text-zinc-200 transition hover:bg-white/[0.14]"
+                        >
+                          <Upload className="h-2.5 w-2.5" />
+                          SVG
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* PS2 All Editable Front Texts */}
+            <div className="space-y-2.5">
+              <SectionLabel>Front Typography</SectionLabel>
+              {(
+                [
+                  { key: 'headerTitle', label: 'Top Header Title', placeholder: 'PlayStation 2' },
+                  { key: 'capacity', label: 'Hero Capacity / Headline', placeholder: '8MB' },
+                  { key: 'subtitle', label: 'Center Subtitle', placeholder: 'MEMORY CARD' },
+                  { key: 'bottomText', label: 'Bottom Brand Text (when no SVG)', placeholder: 'SONY' },
+                ] as const
+              ).map(({ key, label, placeholder }) => (
+                <label key={key} className="block space-y-1">
+                  <span className="text-[11px] text-zinc-400">{label}</span>
+                  <input
+                    type="text"
+                    value={cardData.ps2[key]}
+                    placeholder={placeholder}
+                    onChange={(e) => updatePs2({ [key]: e.target.value })}
+                    className="w-full rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-xs text-zinc-100 placeholder-zinc-600 outline-none transition focus:border-white/35 focus:bg-white/[0.05]"
+                  />
+                </label>
+              ))}
+            </div>
+
+            {/* PS2 All Editable Back Texts */}
+            <div className="space-y-2.5">
+              <SectionLabel>Back Shell & Compliance Texts</SectionLabel>
+              {(
+                [
+                  { key: 'backHeading', label: 'Upper Box Heading', placeholder: 'MEMORY CARD' },
+                  {
+                    key: 'backCompany',
+                    label: 'Company / Studio Name',
+                    placeholder: 'Sony Computer Entertainment Inc.',
+                  },
+                  {
+                    key: 'backModel',
+                    label: 'Model & Origin Line',
+                    placeholder: 'SCPH-10020   MADE IN JAPAN',
+                  },
+                  { key: 'backStickerDate', label: 'Back Sticker Date Code', placeholder: '06-02' },
+                  { key: 'backStickerSerial', label: 'Back Sticker Serial ID', placeholder: 'N1158' },
+                ] as const
+              ).map(({ key, label, placeholder }) => (
+                <label key={key} className="block space-y-1">
+                  <span className="text-[11px] text-zinc-400">{label}</span>
+                  <input
+                    type="text"
+                    value={cardData.ps2[key]}
+                    placeholder={placeholder}
+                    onChange={(e) => updatePs2({ [key]: e.target.value })}
+                    className="w-full rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-xs text-zinc-100 placeholder-zinc-600 outline-none transition focus:border-white/35 focus:bg-white/[0.05]"
+                  />
+                </label>
+              ))}
+
+              <label className="block space-y-1">
+                <span className="text-[11px] text-zinc-400">Back Sticker Fine Print</span>
+                <textarea
+                  rows={3}
+                  value={cardData.ps2.backStickerCopy}
+                  onChange={(e) => updatePs2({ backStickerCopy: e.target.value })}
+                  className="w-full resize-none rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-[11px] leading-relaxed text-zinc-100 outline-none transition focus:border-white/35 focus:bg-white/[0.05]"
+                />
+              </label>
+            </div>
+          </>
+        )}
+
+        {activeTab === 'content' && presetId !== 'ps2' && (
           <>
             {/* Full Figma / Illustrator Custom Front & Back Card Artwork */}
             <div className="space-y-2.5 rounded-xl border border-white/[0.09] bg-white/[0.025] p-3">

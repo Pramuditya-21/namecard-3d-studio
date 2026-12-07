@@ -3,7 +3,34 @@ import {
   LightingPresetId,
   PresetDefinition,
   PresetId,
+  Ps2Customization,
 } from '../types/card';
+
+export const DEFAULT_PS2_CUSTOMIZATION: Ps2Customization = {
+  headerTitle: 'PlayStation 2',
+  capacity: '8MB',
+  subtitle: 'MEMORY CARD',
+  bottomText: 'SONY',
+  frontStickerCaption: '',
+  backHeading: 'MEMORY CARD',
+  backCompany: 'Sony Computer Entertainment Inc.',
+  backModel: 'SCPH-10020   MADE IN JAPAN',
+  backStickerCopy:
+    'THIS CLASS B DIGITAL DEVICE COMPLIES WITH PART 15 OF THE FCC RULES. OPERATION IS SUBJECT TO TWO CONDITIONS: (1) THIS DEVICE MAY NOT CAUSE HARMFUL INTERFERENCE, AND (2) THIS DEVICE MUST ACCEPT ANY INTERFERENCE RECEIVED.',
+  backStickerDate: '06-02',
+  backStickerSerial: 'N1158',
+  showTopLogo: true,
+  showMiddleLogo: true,
+  showBottomLogo: true,
+  showBackLogos: true,
+  topLogoUrl: null,
+  middleLogoUrl: null,
+  bottomLogoUrl: null,
+  backLogoUrl: null,
+  frontStickerUrl: null,
+  backStickerUrl: null,
+  stickerGlossy: true,
+};
 
 const EMPTY_ARTWORK = {
   customLogoUrl: null,
@@ -12,9 +39,56 @@ const EMPTY_ARTWORK = {
   customBackArtworkUrl: null,
   autoEmbossArtwork: true,
   invertArtworkEmboss: false,
+  ps2: { ...DEFAULT_PS2_CUSTOMIZATION },
 };
 
 export const CARD_PRESETS: Record<PresetId, PresetDefinition> = {
+  ps2: {
+    id: 'ps2',
+    name: 'PS2 Memory Card',
+    shortName: 'PS2 Card',
+    subtitle: 'CNC machined chrome PS2 cartridge with replaceable 2:1 stickers, SVG logos & screws',
+    tag: 'CHROME PS2',
+    inspirationNote: 'Authentic SCPH-10020 geometry cast in raw swirled CNC chrome-silver metal',
+    aspect: 'vertical',
+    dimensions: { width: 2.52, height: 3.36 },
+    swatchGradient:
+      'linear-gradient(135deg, #f8fafc 0%, #9ca3af 34%, #18181b 50%, #d4d8df 72%, #ffffff 100%)',
+    swatchAccent: '#3b82f6',
+    recommendedLighting: 'obsidian',
+    defaultData: {
+      brand: 'PlayStation 2',
+      name: '8MB MEMORY CARD',
+      role: 'SCPH-10020',
+      tagline: 'MAGICGATE EDITION',
+      email: 'ARCHIVE@ATELIER.3D',
+      phone: '06-02',
+      website: 'ATELIER3D.DEV',
+      location: 'MADE IN JAPAN',
+      badgeNumber: '8MB',
+      description: 'CNC machined chrome PlayStation 2 memory cartridge with custom sticker bays.',
+      ...EMPTY_ARTWORK,
+      ps2: { ...DEFAULT_PS2_CUSTOMIZATION },
+    },
+    defaultMaterial: {
+      finish: 'machined-chrome',
+      baseColor: '#dde3ea',
+      secondaryColor: '#141519',
+      accentColor: '#1f5eff',
+      textColor: '#0e1014',
+      metalness: 0.97,
+      roughness: 0.21,
+      anisotropy: 0.32,
+      clearcoat: 0.36,
+      embossDepth: 3.8,
+      thickness: 0.34,
+      cornerRadius: 0.1,
+      showHardware: true,
+      showBackCard: false,
+      showRivets: true,
+    },
+  },
+
   quantum: {
     id: 'quantum',
     name: 'Quantum Foil',
@@ -68,7 +142,8 @@ export const CARD_PRESETS: Record<PresetId, PresetDefinition> = {
     inspirationNote: 'CNC gunmetal bezel housing modular editorial print & woven nylon strap',
     aspect: 'vertical',
     dimensions: { width: 2.34, height: 3.52 },
-    swatchGradient: 'linear-gradient(145deg, #27272a 0%, #18181b 35%, #f97316 36%, #f97316 54%, #e5e5e3 55%, #d4d4d0 100%)',
+    swatchGradient:
+      'linear-gradient(145deg, #27272a 0%, #18181b 35%, #f97316 36%, #f97316 54%, #e5e5e3 55%, #d4d4d0 100%)',
     swatchAccent: '#ff5c16',
     recommendedLighting: 'gallery',
     defaultData: {
@@ -198,10 +273,12 @@ export const CARD_PRESETS: Record<PresetId, PresetDefinition> = {
     shortName: 'A24 Tin',
     subtitle: 'Brushed aluminum rounded tin with deep embossed type & organic opal jewel inlay',
     tag: 'TIN + INLAY',
-    inspirationNote: 'Collectible brushed metal collector tin with die-cut iridescent opal specimen window',
+    inspirationNote:
+      'Collectible brushed metal collector tin with die-cut iridescent opal specimen window',
     aspect: 'horizontal',
     dimensions: { width: 3.38, height: 2.58 },
-    swatchGradient: 'linear-gradient(135deg, #e4e7ec 0%, #aeb5be 55%, #8a512a 72%, #38bdf8 86%, #d4d8de 100%)',
+    swatchGradient:
+      'linear-gradient(135deg, #e4e7ec 0%, #aeb5be 55%, #8a512a 72%, #38bdf8 86%, #d4d8de 100%)',
     swatchAccent: '#38bdf8',
     recommendedLighting: 'frost',
     defaultData: {
@@ -242,7 +319,8 @@ export const CARD_PRESETS: Record<PresetId, PresetDefinition> = {
     shortName: 'ESCO',
     subtitle: 'Bead-blasted silver aluminum badge with sculpted S-curve orange lanyard & matte clasp',
     tag: 'CURVED STRAP',
-    inspirationNote: 'Minimal industrial aluminum pass with sculptural flowing orange nylon strap & buckle',
+    inspirationNote:
+      'Minimal industrial aluminum pass with sculptural flowing orange nylon strap & buckle',
     aspect: 'vertical',
     dimensions: { width: 2.26, height: 3.44 },
     swatchGradient: 'linear-gradient(145deg, #c6cbd1 0%, #8b9199 54%, #ea4b1b 55%, #c7370e 100%)',
@@ -370,6 +448,7 @@ export const CARD_PRESETS: Record<PresetId, PresetDefinition> = {
 };
 
 export const PRESET_LIST: PresetDefinition[] = [
+  CARD_PRESETS.ps2,
   CARD_PRESETS.quantum,
   CARD_PRESETS.beyond,
   CARD_PRESETS.m22,

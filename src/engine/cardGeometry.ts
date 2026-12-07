@@ -25,6 +25,196 @@ function createRoundedRectShape(w: number, h: number, r: number): THREE.Shape {
   return shape;
 }
 
+/**
+ * Authentic PlayStation 2 (SCPH-10020) Memory Card 2D contour with scalloped
+ * 3-wave finger grip notches along BOTH the left and right lower edges (Image 1!).
+ */
+function createPs2CartridgeShape(w: number, h: number, r: number): THREE.Shape {
+  const radius = Math.min(r, w * 0.12, h * 0.12);
+  const hw = w / 2;
+  const hh = h / 2;
+  const shape = new THREE.Shape();
+
+  // Scalloped side grip notch zone (lower-mid region on left & right walls)
+  const notchTop = -hh * 0.04;
+  const notchBot = -hh * 0.68;
+  const notchCount = 3;
+  const notchSpan = (notchTop - notchBot) / notchCount;
+  const notchDepth = w * 0.026;
+
+  // Start bottom-left after corner radius, trace counter-clockwise
+  shape.moveTo(-hw + radius, -hh);
+  // Bottom edge
+  shape.lineTo(hw - radius, -hh);
+  shape.quadraticCurveTo(hw, -hh, hw, -hh + radius);
+
+  // Right edge going UP through 3 scalloped thumb-grip notches!
+  shape.lineTo(hw, notchBot);
+  for (let i = 0; i < notchCount; i++) {
+    const y0 = notchBot + i * notchSpan;
+    const yMid = y0 + notchSpan * 0.5;
+    const y1 = y0 + notchSpan;
+    shape.quadraticCurveTo(hw - notchDepth, yMid, hw, y1);
+  }
+  shape.lineTo(hw, hh - radius);
+  shape.quadraticCurveTo(hw, hh, hw - radius, hh);
+
+  // Top edge (slightly chamfered cartridge tip)
+  shape.lineTo(-hw + radius, hh);
+  shape.quadraticCurveTo(-hw, hh, -hw, hh - radius);
+
+  // Left edge going DOWN through 3 matching scalloped thumb-grip notches!
+  shape.lineTo(-hw, notchTop);
+  for (let i = 0; i < notchCount; i++) {
+    const y0 = notchTop - i * notchSpan;
+    const yMid = y0 - notchSpan * 0.5;
+    const y1 = y0 - notchSpan;
+    shape.quadraticCurveTo(-hw + notchDepth, yMid, -hw, y1);
+  }
+  shape.lineTo(-hw, -hh + radius);
+  shape.quadraticCurveTo(-hw, -hh, -hw + radius, -hh);
+
+  return shape;
+}
+
+/**
+ * Builds authentic 3D PlayStation 2 cartridge hardware:
+ * - Recessed top edge connector bay with 8 brushed gold contact pins
+ * - 2 countersunk 3D Phillips screws on the top-left & top-right of the back shell
+ * - Subtle 3D chamfered metallic lip framing the recessed 2:1 front & back sticker bays
+ */
+function createPs2HardwareDetails(
+  w: number,
+  h: number,
+  depth: number,
+  actualHalfZ: number,
+  material: MaterialConfig
+): THREE.Group {
+  const group = new THREE.Group();
+  group.name = 'PS2CartridgeHardware';
+
+  const metalMat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color(material.baseColor).multiplyScalar(0.92),
+    metalness: Math.max(0.85, material.metalness),
+    roughness: Math.min(0.28, material.roughness + 0.04),
+    clearcoat: 0.25,
+  });
+
+  const darkCavityMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#090a0d'),
+    metalness: 0.25,
+    roughness: 0.72,
+  });
+
+  const goldPinMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#e6b94c'),
+    metalness: 0.98,
+    roughness: 0.16,
+  });
+
+  // 1. Top Edge Cartridge Connector Slot + 8 Gold Contact Pins
+  const slotW = w * 0.74;
+  const slotDepth = depth * 0.44;
+  const connectorHousing = new THREE.Mesh(
+    new THREE.BoxGeometry(slotW, 0.045, slotDepth),
+    darkCavityMat
+  );
+  connectorHousing.name = 'PS2TopConnectorSlot';
+  connectorHousing.position.set(0, h * 0.5 - 0.008, 0);
+  group.add(connectorHousing);
+
+  // Subtle metallic divider guide inside connector slot + 8 gold contact fingers
+  const pinCount = 8;
+  const pinSpan = slotW * 0.84;
+  for (let i = 0; i < pinCount; i++) {
+    const px = -pinSpan * 0.5 + (i / (pinCount - 1)) * pinSpan;
+    const pin = new THREE.Mesh(
+      new THREE.BoxGeometry(0.068, 0.048, slotDepth * 0.42),
+      goldPinMat
+    );
+    pin.name = `GoldPin_${i + 1}`;
+    pin.position.set(px, h * 0.5 - 0.006, 0);
+    group.add(pin);
+  }
+
+  // 2. Two 3D Countersunk Phillips Head Screws on Back Face (Image 1 back!)
+  if (material.showRivets) {
+    const screwPositions: [number, number][] = [
+      [-w * 0.39, h * 0.382],
+      [w * 0.39, h * 0.382],
+    ];
+    screwPositions.forEach(([sx, sy], idx) => {
+      const screwGroup = new THREE.Group();
+      screwGroup.name = `PS2BackScrew_${idx + 1}`;
+
+      // Outer countersunk metallic collar ring
+      const collar = new THREE.Mesh(
+        new THREE.TorusGeometry(0.095, 0.018, 12, 28),
+        metalMat
+      );
+      screwGroup.add(collar);
+
+      // Recessed screw head
+      const head = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.082, 0.082, 0.024, 24),
+        metalMat
+      );
+      head.rotation.x = Math.PI / 2;
+      head.position.z = -0.004;
+      screwGroup.add(head);
+
+      // Phillips '+' cross groove
+      const slotH = new THREE.Mesh(
+        new THREE.BoxGeometry(0.095, 0.022, 0.014),
+        darkCavityMat
+      );
+      slotH.position.z = 0.007;
+      screwGroup.add(slotH);
+
+      const slotV = new THREE.Mesh(
+        new THREE.BoxGeometry(0.022, 0.095, 0.014),
+        darkCavityMat
+      );
+      slotV.position.z = 0.007;
+      screwGroup.add(slotV);
+
+      screwGroup.rotation.y = Math.PI;
+      screwGroup.position.set(sx, sy, -actualHalfZ - 0.004);
+      group.add(screwGroup);
+    });
+  }
+
+  // 3. Subtle 3D Machined Perimeter Frame Walls around the Front & Back 2:1 Sticker Bays
+  const bayW = w * 0.865;
+  const bayH = bayW * 0.5;
+  const bayY = -0.16325 * h;
+  const frameOuter = createRoundedRectShape(bayW + 0.04, bayH + 0.04, 0.06);
+  const frameInner = createRoundedRectShape(bayW - 0.01, bayH - 0.01, 0.045);
+  frameOuter.holes.push(frameInner);
+
+  const lipGeo = new THREE.ExtrudeGeometry(frameOuter, {
+    depth: 0.014,
+    bevelEnabled: true,
+    bevelSize: 0.007,
+    bevelThickness: 0.007,
+    bevelSegments: 2,
+    curveSegments: 16,
+  });
+
+  const frontLip = new THREE.Mesh(lipGeo, metalMat);
+  frontLip.name = 'PS2FrontStickerBezel';
+  frontLip.position.set(0, bayY, actualHalfZ - 0.004);
+  group.add(frontLip);
+
+  const backLip = new THREE.Mesh(lipGeo, metalMat);
+  backLip.name = 'PS2BackStickerBezel';
+  backLip.rotation.y = Math.PI;
+  backLip.position.set(0, bayY, -actualHalfZ + 0.004);
+  group.add(backLip);
+
+  return group;
+}
+
 function createCapsuleHolePath(cx: number, cy: number, slotW: number, slotH: number): THREE.Path {
   const r = slotH / 2;
   const halfInner = Math.max(0.001, slotW / 2 - r);
@@ -772,22 +962,25 @@ export function buildCardGroup(
   const preset = CARD_PRESETS[presetId];
   const { width: w, height: h } = preset.dimensions;
   const depth = Math.max(0.025, material.thickness);
-  const bevel = Math.min(depth * 0.28, 0.028);
+  const bevel = presetId === 'ps2' ? Math.min(depth * 0.18, 0.044) : Math.min(depth * 0.28, 0.028);
   const coreDepth = Math.max(0.01, depth - bevel * 2);
   const radius = material.cornerRadius;
 
   const root = new THREE.Group();
   root.name = `Namecard_${presetId}`;
 
-  const bodyShape = createRoundedRectShape(w, h, radius);
+  const isPs2 = presetId === 'ps2';
+  const bodyShape = isPs2
+    ? createPs2CartridgeShape(w, h, radius)
+    : createRoundedRectShape(w, h, radius);
   const faceW = w - bevel * 0.5;
   const faceH = h - bevel * 0.5;
-  const faceShape = createRoundedRectShape(faceW, faceH, Math.max(0.01, radius - bevel * 0.3));
-  const frontFaceShape = createRoundedRectShape(
-    faceW,
-    faceH,
-    Math.max(0.01, radius - bevel * 0.3)
-  );
+  const faceShape = isPs2
+    ? createPs2CartridgeShape(faceW, faceH, Math.max(0.01, radius - bevel * 0.3))
+    : createRoundedRectShape(faceW, faceH, Math.max(0.01, radius - bevel * 0.3));
+  const frontFaceShape = isPs2
+    ? createPs2CartridgeShape(faceW, faceH, Math.max(0.01, radius - bevel * 0.3))
+    : createRoundedRectShape(faceW, faceH, Math.max(0.01, radius - bevel * 0.3));
 
   const m22HoleY = h * 0.5 - 0.28;
   const beyondSlotY = h * 0.5 - 0.22;
@@ -882,6 +1075,7 @@ export function buildCardGroup(
         normalMap: textures.frontNormalMap,
         normalScale: new THREE.Vector2(1.25, 1.25),
         roughnessMap: textures.frontRoughnessMap,
+        metalnessMap: textures.frontMetalnessMap ?? null,
         roughness: 1.0,
         metalness: isBeyond ? 0.06 : material.metalness,
         anisotropy: isBeyond ? 0 : anisoVal,
@@ -919,6 +1113,7 @@ export function buildCardGroup(
           normalMap: textures.backNormalMap,
           normalScale: new THREE.Vector2(1.15, 1.15),
           roughnessMap: textures.backRoughnessMap,
+          metalnessMap: textures.backMetalnessMap ?? null,
           roughness: 1.0,
           metalness: isBeyond ? 0.75 : material.metalness,
           anisotropy: isBeyond ? 0.2 : anisoVal * 0.85,
@@ -1091,6 +1286,10 @@ export function buildCardGroup(
       backCardMesh.castShadow = true;
       root.add(backCardMesh);
     }
+  }
+
+  if (presetId === 'ps2' && material.showHardware) {
+    root.add(createPs2HardwareDetails(w, h, depth, actualHalfZ, material));
   }
 
   if (presetId === 'prism' && material.showHardware) {

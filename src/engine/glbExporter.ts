@@ -107,9 +107,11 @@ async function optimizeTexturesForCompactGlb(
   tasks.push(compressTextureToJpeg(textures.opalMap, 0.9));
   tasks.push(compressTextureToJpeg(textures.lanyardMap, 0.88));
 
-  // Compress roughness maps (single-channel luminance data compresses amazingly well in JPEG!)
+  // Compress roughness & metalness maps
   tasks.push(compressTextureToJpeg(textures.frontRoughnessMap, 0.84, roughMax));
   tasks.push(compressTextureToJpeg(textures.backRoughnessMap, 0.84, roughMax));
+  tasks.push(compressTextureToJpeg(textures.frontMetalnessMap, 0.84, roughMax));
+  tasks.push(compressTextureToJpeg(textures.backMetalnessMap, 0.84, roughMax));
 
   // Keep tangent-space normal maps crisp (high-quality JPEG @ 0.92 at <= 1024px gives sharp relief & tiny size)
   resizeTextureCanvas(textures.frontNormalMap, normalMax);

@@ -1,19 +1,31 @@
 import * as THREE from 'three';
 import { CardData, CardFinish, MaterialConfig, PresetId } from '../types/card';
 
+export interface Ps2ArtworkImages {
+  frontSticker?: HTMLImageElement | null;
+  backSticker?: HTMLImageElement | null;
+  topLogo?: HTMLImageElement | null;
+  middleLogo?: HTMLImageElement | null;
+  bottomLogo?: HTMLImageElement | null;
+  backLogo?: HTMLImageElement | null;
+}
+
 export interface CustomArtworkImages {
   logo: HTMLImageElement | null;
   front: HTMLImageElement | null;
   back: HTMLImageElement | null;
+  ps2?: Ps2ArtworkImages;
 }
 
 export interface GeneratedCardTextures {
   frontMap: THREE.CanvasTexture;
   frontNormalMap: THREE.CanvasTexture;
   frontRoughnessMap: THREE.CanvasTexture;
+  frontMetalnessMap?: THREE.CanvasTexture;
   backMap: THREE.CanvasTexture;
   backNormalMap: THREE.CanvasTexture;
   backRoughnessMap: THREE.CanvasTexture;
+  backMetalnessMap?: THREE.CanvasTexture;
   coinMap?: THREE.CanvasTexture;
   coinNormalMap?: THREE.CanvasTexture;
   opalMap?: THREE.CanvasTexture;
@@ -132,7 +144,108 @@ function paintBrushedMetalBase(
   roughCtx.fillStyle = `rgb(${rVal},${rVal},${rVal})`;
   roughCtx.fillRect(0, 0, w, h);
 
-  if (finish === 'brushed-metal') {
+  if (finish === 'machined-chrome') {
+    // Raw CNC-milled / cast spun chrome-silver finish (directly modeled on p-p metal inspo!)
+    const cx = w * 0.5;
+    const cy = h * 0.48;
+    const maxR = Math.hypot(w, h) * 0.72;
+
+    // 1. Subtle radial CNC lathe / face-milling swirl arcs
+    for (let i = 0; i < 680; i++) {
+      const r = 18 + rand() * maxR;
+      const startAng = rand() * Math.PI * 2;
+      const arcSpan = 0.4 + rand() * 2.4;
+      const bright = rand() > 0.48;
+      const alpha = 0.012 + rand() * 0.024;
+
+      albedoCtx.strokeStyle = bright
+        ? `rgba(255,255,255,${alpha})`
+        : `rgba(38,44,54,${alpha * 0.85})`;
+      albedoCtx.lineWidth = 0.6 + rand() * 1.1;
+      albedoCtx.beginPath();
+      albedoCtx.arc(cx + (rand() - 0.5) * 40, cy + (rand() - 0.5) * 40, r, startAng, startAng + arcSpan);
+      albedoCtx.stroke();
+
+      heightCtx.strokeStyle = bright
+        ? `rgba(135,135,135,${alpha * 2.2})`
+        : `rgba(121,121,121,${alpha * 2.2})`;
+      heightCtx.lineWidth = 0.9;
+      heightCtx.beginPath();
+      heightCtx.arc(cx, cy, r, startAng, startAng + arcSpan);
+      heightCtx.stroke();
+
+      const rShift = bright ? Math.max(14, rVal - 26) : Math.min(220, rVal + 24);
+      roughCtx.strokeStyle = `rgba(${rShift},${rShift},${rShift},${alpha * 4.2})`;
+      roughCtx.lineWidth = 1.3;
+      roughCtx.beginPath();
+      roughCtx.arc(cx, cy, r, startAng, startAng + arcSpan);
+      roughCtx.stroke();
+    }
+
+    // 2. Organic cast-metal micro-grain / subtle forged mottling
+    for (let i = 0; i < 4200; i++) {
+      const x = rand() * w;
+      const y = rand() * h;
+      const sz = 1.2 + rand() * 3.0;
+      const hi = rand() > 0.5;
+      albedoCtx.fillStyle = hi ? 'rgba(255,255,255,0.018)' : 'rgba(20,25,35,0.022)';
+      albedoCtx.fillRect(x, y, sz, sz);
+
+      heightCtx.fillStyle = hi ? 'rgba(134,134,134,0.22)' : 'rgba(122,122,122,0.22)';
+      heightCtx.fillRect(x, y, sz, sz);
+    }
+
+    // 3. Organic multi-angle fine machining scratches & scuffs (gives authentic tactile raw chrome!)
+    for (let i = 0; i < 165; i++) {
+      const x1 = rand() * w;
+      const y1 = rand() * h;
+      const ang = rand() * Math.PI * 2;
+      const len = 16 + rand() * 145;
+      const x2 = x1 + Math.cos(ang) * len;
+      const y2 = y1 + Math.sin(ang) * len;
+      const deep = rand() > 0.78;
+
+      albedoCtx.strokeStyle = deep
+        ? `rgba(255,255,255,${0.08 + rand() * 0.08})`
+        : `rgba(18,22,30,${0.035 + rand() * 0.045})`;
+      albedoCtx.lineWidth = deep ? 1.0 : 0.55;
+      albedoCtx.beginPath();
+      albedoCtx.moveTo(x1, y1);
+      albedoCtx.lineTo(x2, y2);
+      albedoCtx.stroke();
+
+      heightCtx.strokeStyle = deep
+        ? `rgba(112,112,112,${0.24 + rand() * 0.16})`
+        : `rgba(121,121,121,${0.14 + rand() * 0.12})`;
+      heightCtx.lineWidth = deep ? 1.15 : 0.65;
+      heightCtx.beginPath();
+      heightCtx.moveTo(x1, y1);
+      heightCtx.lineTo(x2, y2);
+      heightCtx.stroke();
+
+      const sR = deep ? Math.min(230, rVal + 42) : Math.max(12, rVal - 26);
+      roughCtx.strokeStyle = `rgba(${sR},${sR},${sR},0.34)`;
+      roughCtx.lineWidth = 1.3;
+      roughCtx.beginPath();
+      roughCtx.moveTo(x1, y1);
+      roughCtx.lineTo(x2, y2);
+      roughCtx.stroke();
+    }
+
+    // 4. Subtle metallic specular blotches (like hand-polished cast silver!)
+    for (let i = 0; i < 28; i++) {
+      const px = rand() * w;
+      const py = rand() * h;
+      const rad = 45 + rand() * 150;
+      const hi = rand() > 0.45;
+      const g = roughCtx.createRadialGradient(px, py, 4, px, py, rad);
+      const val = hi ? Math.max(14, rVal - 30) : Math.min(220, rVal + 38);
+      g.addColorStop(0, `rgba(${val},${val},${val},0.32)`);
+      g.addColorStop(1, `rgba(${val},${val},${val},0)`);
+      roughCtx.fillStyle = g;
+      roughCtx.fillRect(px - rad, py - rad, rad * 2, rad * 2);
+    }
+  } else if (finish === 'brushed-metal') {
     // Whisper-fine optical hairline brushing (pairs cleanly with MeshPhysicalMaterial.anisotropy!)
     for (let i = 0; i < 2400; i++) {
       const y = rand() * h;
@@ -971,7 +1084,273 @@ function buildLanyardTextures(
 }
 
 /**
- * Main procedural PBR texture studio generator for all 8 presets + custom Figma artwork!
+ * Draws text with Image 2's iconic gleaming-chrome raised bevel shoulder + deep glossy dark cavity!
+ */
+function drawChromeCavityText(
+  albedoCtx: CanvasRenderingContext2D,
+  heightCtx: CanvasRenderingContext2D,
+  roughCtx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  options: {
+    font: string;
+    align?: CanvasTextAlign;
+    baseline?: CanvasTextBaseline;
+    cavityColor: string;
+    rimWidth?: number;
+    bevelBlur?: number;
+    cavityRough?: number;
+  }
+) {
+  const {
+    font,
+    align = 'center',
+    baseline = 'middle',
+    cavityColor,
+    rimWidth = 4.5,
+    bevelBlur = 3.2,
+    cavityRough = 28,
+  } = options;
+
+  // 1. Raised bright chrome shoulder rim around cavity in heightmap
+  heightCtx.save();
+  heightCtx.font = font;
+  heightCtx.textAlign = align;
+  heightCtx.textBaseline = baseline;
+  heightCtx.strokeStyle = 'rgb(205,205,205)';
+  heightCtx.lineWidth = rimWidth * 1.5;
+  heightCtx.lineJoin = 'round';
+  heightCtx.filter = `blur(${bevelBlur}px)`;
+  heightCtx.strokeText(text, x, y);
+
+  // 2. Deep carved cavity center
+  heightCtx.filter = `blur(${Math.max(1, bevelBlur * 0.45)}px)`;
+  heightCtx.fillStyle = 'rgb(22,22,22)';
+  heightCtx.fillText(text, x, y);
+  heightCtx.filter = 'none';
+  heightCtx.fillStyle = 'rgb(16,16,16)';
+  heightCtx.fillText(text, x, y);
+  heightCtx.restore();
+
+  // 3. Albedo: crisp bright chamfer glint + deep dark glossy cavity fill
+  albedoCtx.save();
+  albedoCtx.font = font;
+  albedoCtx.textAlign = align;
+  albedoCtx.textBaseline = baseline;
+  albedoCtx.lineJoin = 'round';
+  albedoCtx.strokeStyle = 'rgba(255,255,255,0.42)';
+  albedoCtx.lineWidth = Math.max(1.5, rimWidth * 0.65);
+  albedoCtx.strokeText(text, x, y);
+  albedoCtx.fillStyle = cavityColor;
+  albedoCtx.fillText(text, x, y);
+  albedoCtx.restore();
+
+  // 4. Roughness: liquid-gloss inside the carved cavity
+  roughCtx.save();
+  roughCtx.font = font;
+  roughCtx.textAlign = align;
+  roughCtx.textBaseline = baseline;
+  roughCtx.fillStyle = `rgb(${cavityRough},${cavityRough},${cavityRough})`;
+  roughCtx.fillText(text, x, y);
+  roughCtx.restore();
+}
+
+/**
+ * Draws an uploaded SVG/PNG logo carved into machined chrome metal (gleaming rim + glossy dark cavity),
+ * or preserves full color if `preserveColor` is true (e.g. for sticker logos).
+ */
+function drawPs2LogoSlotImage(
+  img: HTMLImageElement,
+  albedoCtx: CanvasRenderingContext2D,
+  heightCtx: CanvasRenderingContext2D,
+  roughCtx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  maxW: number,
+  maxH: number,
+  cavityColor: string,
+  preserveColor = false
+) {
+  const ratio = Math.min(maxW / img.width, maxH / img.height);
+  const dw = img.width * ratio;
+  const dh = img.height * ratio;
+  const dx = cx - dw / 2;
+  const dy = cy - dh / 2;
+
+  const pad = 16;
+  const [mask, mCtx] = createCanvas(Math.ceil(dw + pad * 2), Math.ceil(dh + pad * 2));
+  mCtx.drawImage(img, pad, pad, dw, dh);
+
+  // Build raised chrome halo & deep sunken cavity silhouette from image alpha/shape
+  const [halo, haCtx] = createCanvas(mask.width, mask.height);
+  haCtx.drawImage(mask, 0, 0);
+  haCtx.globalCompositeOperation = 'source-in';
+  haCtx.fillStyle = 'rgb(208,208,208)';
+  haCtx.fillRect(0, 0, halo.width, halo.height);
+
+  const [core, coCtx] = createCanvas(mask.width, mask.height);
+  coCtx.drawImage(mask, 0, 0);
+  coCtx.globalCompositeOperation = 'source-in';
+  coCtx.fillStyle = 'rgb(18,18,18)';
+  coCtx.fillRect(0, 0, core.width, core.height);
+
+  heightCtx.save();
+  heightCtx.filter = 'blur(4.5px)';
+  heightCtx.drawImage(halo, dx - pad, dy - pad);
+  heightCtx.filter = 'blur(1.8px)';
+  heightCtx.drawImage(core, dx - pad, dy - pad);
+  heightCtx.filter = 'none';
+  heightCtx.drawImage(core, dx - pad, dy - pad);
+  heightCtx.restore();
+
+  if (preserveColor) {
+    albedoCtx.drawImage(img, dx, dy, dw, dh);
+  } else {
+    const [tinted, tiCtx] = createCanvas(mask.width, mask.height);
+    tiCtx.drawImage(mask, 0, 0);
+    tiCtx.globalCompositeOperation = 'source-in';
+    tiCtx.fillStyle = cavityColor;
+    tiCtx.fillRect(0, 0, tinted.width, tinted.height);
+
+    // Subtle bright rim outline behind dark cavity fill
+    albedoCtx.save();
+    albedoCtx.filter = 'blur(1.5px)';
+    albedoCtx.globalAlpha = 0.55;
+    albedoCtx.drawImage(halo, dx - pad, dy - pad);
+    albedoCtx.filter = 'none';
+    albedoCtx.globalAlpha = 1;
+    albedoCtx.drawImage(tinted, dx - pad, dy - pad);
+    albedoCtx.restore();
+  }
+
+  roughCtx.save();
+  roughCtx.globalAlpha = 0.8;
+  roughCtx.drawImage(core, dx - pad, dy - pad);
+  roughCtx.restore();
+}
+
+/**
+ * Draws a crisp procedural geometric PS-style vector emblem into the top-left slot when no custom SVG is uploaded.
+ */
+function drawDefaultPsEmblem(
+  albedoCtx: CanvasRenderingContext2D,
+  heightCtx: CanvasRenderingContext2D,
+  roughCtx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  size: number,
+  color: string
+) {
+  const traceEmblem = (ctx: CanvasRenderingContext2D) => {
+    ctx.save();
+    ctx.translate(cx, cy);
+    const u = size / 100;
+    // Vertical P stem + angled top loop (classic isometric PS silhouette)
+    ctx.beginPath();
+    ctx.moveTo(-10 * u, 36 * u);
+    ctx.lineTo(-10 * u, -42 * u);
+    ctx.lineTo(14 * u, -34 * u);
+    ctx.bezierCurveTo(32 * u, -28 * u, 32 * u, 4 * u, 12 * u, 4 * u);
+    ctx.lineTo(4 * u, 2 * u);
+    ctx.lineTo(4 * u, -21 * u);
+    ctx.lineTo(10 * u, -19 * u);
+    ctx.bezierCurveTo(18 * u, -16 * u, 18 * u, -4 * u, 10 * u, -4 * u);
+    ctx.lineTo(4 * u, -6 * u);
+    ctx.lineTo(4 * u, 40 * u);
+    ctx.closePath();
+
+    // Left S-wave wing extending behind P stem
+    ctx.moveTo(-14 * u, 4 * u);
+    ctx.lineTo(-42 * u, 14 * u);
+    ctx.bezierCurveTo(-52 * u, 18 * u, -48 * u, 31 * u, -32 * u, 32 * u);
+    ctx.lineTo(-14 * u, 27 * u);
+    ctx.lineTo(-14 * u, 19 * u);
+    ctx.lineTo(-27 * u, 23 * u);
+    ctx.bezierCurveTo(-34 * u, 24 * u, -35 * u, 19 * u, -29 * u, 17 * u);
+    ctx.lineTo(-14 * u, 12 * u);
+    ctx.closePath();
+
+    // Right S-wave wing curving forward
+    ctx.moveTo(8 * u, 10 * u);
+    ctx.lineTo(36 * u, 4 * u);
+    ctx.bezierCurveTo(52 * u, 1 * u, 54 * u, 16 * u, 37 * u, 23 * u);
+    ctx.lineTo(8 * u, 34 * u);
+    ctx.lineTo(8 * u, 25 * u);
+    ctx.lineTo(29 * u, 17 * u);
+    ctx.bezierCurveTo(36 * u, 14 * u, 35 * u, 10 * u, 27 * u, 12 * u);
+    ctx.lineTo(8 * u, 18 * u);
+    ctx.closePath();
+    ctx.restore();
+  };
+
+  heightCtx.save();
+  traceEmblem(heightCtx);
+  heightCtx.strokeStyle = 'rgb(208,208,208)';
+  heightCtx.lineWidth = Math.max(3, size * 0.06);
+  heightCtx.filter = 'blur(3px)';
+  heightCtx.stroke();
+  heightCtx.filter = 'blur(1.2px)';
+  heightCtx.fillStyle = 'rgb(20,20,20)';
+  heightCtx.fill();
+  heightCtx.filter = 'none';
+  heightCtx.fill();
+  heightCtx.restore();
+
+  albedoCtx.save();
+  traceEmblem(albedoCtx);
+  albedoCtx.strokeStyle = 'rgba(255,255,255,0.45)';
+  albedoCtx.lineWidth = Math.max(1.5, size * 0.025);
+  albedoCtx.stroke();
+  albedoCtx.fillStyle = color;
+  albedoCtx.fill();
+  albedoCtx.restore();
+
+  roughCtx.save();
+  traceEmblem(roughCtx);
+  roughCtx.fillStyle = 'rgb(26,26,26)';
+  roughCtx.fill();
+  roughCtx.restore();
+}
+
+/**
+ * Draws an uploaded sticker image cover-fitted cleanly inside a rounded rectangle bay.
+ */
+function drawStickerImageInBay(
+  img: HTMLImageElement,
+  albedoCtx: CanvasRenderingContext2D,
+  roughCtx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  radius: number,
+  glossy: boolean
+) {
+  const scale = Math.max(w / img.width, h / img.height);
+  const dw = img.width * scale;
+  const dh = img.height * scale;
+  const dx = x + (w - dw) / 2;
+  const dy = y + (h - dh) / 2;
+
+  albedoCtx.save();
+  albedoCtx.beginPath();
+  albedoCtx.roundRect(x, y, w, h, radius);
+  albedoCtx.clip();
+  albedoCtx.drawImage(img, dx, dy, dw, dh);
+  albedoCtx.restore();
+
+  roughCtx.save();
+  roughCtx.beginPath();
+  roughCtx.roundRect(x, y, w, h, radius);
+  roughCtx.clip();
+  roughCtx.fillStyle = glossy ? 'rgb(44,44,44)' : 'rgb(168,168,168)';
+  roughCtx.fillRect(x, y, w, h);
+  roughCtx.restore();
+}
+
+/**
+ * Main procedural PBR texture studio generator for all 9 presets + custom Figma artwork!
  */
 export function generateCardTextures(
   presetId: PresetId,
@@ -980,6 +1359,7 @@ export function generateCardTextures(
   artwork: CustomArtworkImages,
   resolution = 1024
 ): GeneratedCardTextures {
+  const isPs2 = presetId === 'ps2';
   const isVertical =
     presetId === 'beyond' ||
     presetId === 'm22' ||
@@ -988,14 +1368,19 @@ export function generateCardTextures(
   const isSquare = presetId === 'kairos';
   const isTin = presetId === 'a24';
 
-  const w = isVertical ? Math.round(resolution * 0.68) : resolution;
-  const h = isVertical
-    ? resolution
-    : isSquare
-      ? Math.round(resolution * 0.94)
-      : isTin
-        ? Math.round(resolution * 0.763)
-        : Math.round(resolution * 0.632);
+  const w = isPs2
+    ? Math.round(resolution * 0.75)
+    : isVertical
+      ? Math.round(resolution * 0.68)
+      : resolution;
+  const h =
+    isPs2 || isVertical
+      ? resolution
+      : isSquare
+        ? Math.round(resolution * 0.94)
+        : isTin
+          ? Math.round(resolution * 0.763)
+          : Math.round(resolution * 0.632);
 
   const [fAlbedo, fACtx] = createCanvas(w, h);
   const [fHeight, fHCtx] = createCanvas(w, h);
@@ -1011,9 +1396,555 @@ export function generateCardTextures(
   let hasBackAlpha = false;
 
   // =========================================================================
+  // PRESET 0: PS2 MEMORY CARD — Cast/CNC Machined Chrome Cartridge (Image 1 + Image 2)
+  // =========================================================================
+  if (presetId === 'ps2') {
+    const sp = w / 768; // PS2 3:4 reference scale (768x1024 at 1K)
+    const ps2 = data.ps2;
+    const ps2Img = artwork.ps2;
+
+    paintBrushedMetalBase(
+      fACtx,
+      fHCtx,
+      fRCtx,
+      w,
+      h,
+      material.baseColor || '#dde3ea',
+      material.roughness,
+      material.finish,
+      902
+    );
+
+    const isDarkBase = new THREE.Color(material.baseColor).getHSL({ h: 0, s: 0, l: 0 }).l < 0.35;
+    const primaryInk = isDarkBase ? '#e4e4e7' : material.textColor || '#0c0e13';
+    const accentInk = material.accentColor || '#1f5eff';
+
+    if (!artwork.front) {
+      // 1. Top recessed triangle insertion arrow + 2 tiny corner mold dimples
+      const triY = h * 0.032;
+      const triW = w * 0.14;
+      const triH = h * 0.025;
+      fHCtx.save();
+      fHCtx.fillStyle = 'rgb(28,28,28)';
+      fHCtx.filter = 'blur(2.5px)';
+      fHCtx.beginPath();
+      fHCtx.moveTo(w * 0.5, triY);
+      fHCtx.lineTo(w * 0.5 + triW, triY + triH);
+      fHCtx.lineTo(w * 0.5 - triW, triY + triH);
+      fHCtx.closePath();
+      fHCtx.fill();
+      fHCtx.filter = 'none';
+      fHCtx.fill();
+      fHCtx.restore();
+
+      fACtx.save();
+      fACtx.fillStyle = 'rgba(10,12,16,0.52)';
+      fACtx.beginPath();
+      fACtx.moveTo(w * 0.5, triY);
+      fACtx.lineTo(w * 0.5 + triW, triY + triH);
+      fACtx.lineTo(w * 0.5 - triW, triY + triH);
+      fACtx.closePath();
+      fACtx.fill();
+      fACtx.restore();
+
+      // Flanking top circular recessed dimples
+      [w * 0.082, w * 0.918].forEach((dx) => {
+        const dy = h * 0.068;
+        const dr = 12 * sp;
+        fHCtx.save();
+        fHCtx.fillStyle = 'rgb(34,34,34)';
+        fHCtx.filter = 'blur(2.5px)';
+        fHCtx.beginPath();
+        fHCtx.arc(dx, dy, dr, 0, Math.PI * 2);
+        fHCtx.fill();
+        fHCtx.restore();
+
+        fACtx.save();
+        fACtx.fillStyle = 'rgba(0,0,0,0.22)';
+        fACtx.beginPath();
+        fACtx.arc(dx, dy, dr * 0.9, 0, Math.PI * 2);
+        fACtx.fill();
+        fACtx.restore();
+      });
+
+      // 2. Top-Left Logo Slot (PS emblem or custom uploaded SVG/PNG, or hidden!)
+      const headerY = h * 0.14;
+      if (ps2.showTopLogo) {
+        if (ps2Img?.topLogo) {
+          drawPs2LogoSlotImage(
+            ps2Img.topLogo,
+            fACtx,
+            fHCtx,
+            fRCtx,
+            w * 0.2,
+            headerY,
+            w * 0.24,
+            h * 0.095,
+            primaryInk,
+            false
+          );
+        } else {
+          drawDefaultPsEmblem(
+            fACtx,
+            fHCtx,
+            fRCtx,
+            w * 0.2,
+            headerY,
+            116 * sp,
+            isDarkBase ? accentInk : primaryInk
+          );
+        }
+      }
+
+      // 3. Top-Right Header Title (`PlayStation 2`, centered if top logo is hidden!)
+      const titleStr = (ps2.headerTitle || '').trim();
+      if (titleStr) {
+        const titleX = ps2.showTopLogo ? w * 0.62 : w * 0.5;
+        const maxTitleW = ps2.showTopLogo ? w * 0.56 : w * 0.84;
+        const baseSz = Math.min(54, Math.max(26, (maxTitleW / Math.max(6, titleStr.length)) * 1.48));
+        drawChromeCavityText(fACtx, fHCtx, fRCtx, titleStr, titleX, headerY + 4 * sp, {
+          font: `700 ${Math.round(baseSz * sp)}px "Space Grotesk", "Inter", sans-serif`,
+          align: 'center',
+          cavityColor: isDarkBase ? accentInk : primaryInk,
+          rimWidth: 3.6 * sp,
+          bevelBlur: 2.8 * sp,
+        });
+      }
+
+      // 4. Hero Capacity Headline (`8MB` — styles leading digits oversized like authentic PS2!)
+      const capStr = (ps2.capacity || '').trim();
+      const capY = h * 0.278;
+      if (capStr) {
+        const splitMatch = capStr.match(/^([0-9.]+)\s*([A-Za-z]+)$/);
+        if (splitMatch) {
+          const numPart = splitMatch[1];
+          const unitPart = splitMatch[2];
+          const numFont = `700 ${Math.round(132 * sp)}px "Space Grotesk", "Inter", sans-serif`;
+          const unitFont = `700 ${Math.round(52 * sp)}px "Space Grotesk", "Inter", sans-serif`;
+          fACtx.save();
+          fACtx.font = numFont;
+          const numW = fACtx.measureText(numPart).width;
+          fACtx.font = unitFont;
+          const unitW = fACtx.measureText(unitPart).width;
+          fACtx.restore();
+
+          const totalW = numW + unitW + 8 * sp;
+          const startX = w * 0.5 - totalW * 0.5;
+
+          drawChromeCavityText(fACtx, fHCtx, fRCtx, numPart, startX, capY, {
+            font: numFont,
+            align: 'left',
+            cavityColor: primaryInk,
+            rimWidth: 5.5 * sp,
+            bevelBlur: 3.6 * sp,
+          });
+          drawChromeCavityText(
+            fACtx,
+            fHCtx,
+            fRCtx,
+            unitPart,
+            startX + numW + 8 * sp,
+            capY + 26 * sp,
+            {
+              font: unitFont,
+              align: 'left',
+              cavityColor: primaryInk,
+              rimWidth: 3.6 * sp,
+              bevelBlur: 2.6 * sp,
+            }
+          );
+        } else {
+          const capSz = Math.min(112, Math.max(44, (580 / Math.max(3, capStr.length)) * 1.2));
+          drawChromeCavityText(fACtx, fHCtx, fRCtx, capStr, w * 0.5, capY, {
+            font: `700 ${Math.round(capSz * sp)}px "Space Grotesk", "Inter", sans-serif`,
+            cavityColor: primaryInk,
+            rimWidth: 5 * sp,
+            bevelBlur: 3.4 * sp,
+          });
+        }
+      }
+
+      // 5. Subtitle (`MEMORY CARD`)
+      const subStr = (ps2.subtitle || '').trim();
+      if (subStr) {
+        const subSz = Math.min(40, Math.max(20, (560 / Math.max(8, subStr.length)) * 1.15));
+        drawChromeCavityText(fACtx, fHCtx, fRCtx, subStr.toUpperCase(), w * 0.5, h * 0.378, {
+          font: `700 ${Math.round(subSz * sp)}px "Space Grotesk", "Inter", sans-serif`,
+          cavityColor: primaryInk,
+          rimWidth: 3.2 * sp,
+          bevelBlur: 2.4 * sp,
+        });
+      }
+
+      // 6. Middle Badge Logo Slot (`MAGICGATE` or custom uploaded SVG/PNG, or hidden!)
+      const midY = h * 0.445;
+      if (ps2.showMiddleLogo) {
+        if (ps2Img?.middleLogo) {
+          drawPs2LogoSlotImage(
+            ps2Img.middleLogo,
+            fACtx,
+            fHCtx,
+            fRCtx,
+            w * 0.5,
+            midY,
+            w * 0.48,
+            h * 0.055,
+            primaryInk,
+            false
+          );
+        } else {
+          drawChromeCavityText(fACtx, fHCtx, fRCtx, 'MAGICGATE', w * 0.5, midY, {
+            font: `800 ${Math.round(30 * sp)}px "Syne", "Space Grotesk", sans-serif`,
+            cavityColor: primaryInk,
+            rimWidth: 2.8 * sp,
+            bevelBlur: 2.0 * sp,
+          });
+        }
+      }
+
+      // 7. EXACT 2:1 FRONT RECESSED STICKER BAY (0.86*w × 0.3225*h => exact 2.00:1 ratio!)
+      const stX = w * 0.07;
+      const stW = w * 0.86;
+      const stH = stW * 0.5; // EXACT 2:1
+      const stY = h * 0.502;
+      const stR = 14 * sp;
+
+      // Machined recessed groove outline in heightmap
+      fHCtx.save();
+      fHCtx.strokeStyle = 'rgb(212,212,212)';
+      fHCtx.lineWidth = 7 * sp;
+      fHCtx.filter = 'blur(3px)';
+      fHCtx.beginPath();
+      fHCtx.roundRect(stX - 3 * sp, stY - 3 * sp, stW + 6 * sp, stH + 6 * sp, stR + 2 * sp);
+      fHCtx.stroke();
+      fHCtx.fillStyle = 'rgb(96,96,96)';
+      fHCtx.filter = 'none';
+      fHCtx.beginPath();
+      fHCtx.roundRect(stX, stY, stW, stH, stR);
+      fHCtx.fill();
+      fHCtx.restore();
+
+      if (ps2Img?.frontSticker) {
+        drawStickerImageInBay(
+          ps2Img.frontSticker,
+          fACtx,
+          fRCtx,
+          stX,
+          stY,
+          stW,
+          stH,
+          stR,
+          ps2.stickerGlossy
+        );
+      } else {
+        // Default sleek recessed dark-graphite satin sticker panel (contrasts dramatically against chrome!)
+        fACtx.save();
+        fACtx.beginPath();
+        fACtx.roundRect(stX, stY, stW, stH, stR);
+        fACtx.clip();
+        const sg = fACtx.createLinearGradient(stX, stY, stX + stW, stY + stH);
+        sg.addColorStop(0, '#17191e');
+        sg.addColorStop(0.5, '#111317');
+        sg.addColorStop(1, '#1a1d24');
+        fACtx.fillStyle = sg;
+        fACtx.fillRect(stX, stY, stW, stH);
+
+        // Subtle fine matte vinyl grain inside sticker bay
+        const sRand = mulberry32(802);
+        for (let i = 0; i < 1600; i++) {
+          fACtx.fillStyle = sRand() > 0.5 ? 'rgba(255,255,255,0.018)' : 'rgba(0,0,0,0.04)';
+          fACtx.fillRect(stX + sRand() * stW, stY + sRand() * stH, 2.5, 2.5);
+        }
+
+        // Optional custom front sticker text caption if user typed one
+        if (ps2.frontStickerCaption.trim()) {
+          fACtx.fillStyle = '#f4f4f5';
+          fACtx.font = `600 ${Math.round(34 * sp)}px "Space Grotesk", "Inter", sans-serif`;
+          fACtx.textAlign = 'center';
+          fACtx.textBaseline = 'middle';
+          fACtx.fillText(
+            ps2.frontStickerCaption.trim(),
+            stX + stW * 0.5,
+            stY + stH * 0.5
+          );
+        }
+        fACtx.restore();
+
+        fRCtx.save();
+        fRCtx.fillStyle = ps2.stickerGlossy ? 'rgb(96,96,96)' : 'rgb(185,185,185)';
+        fRCtx.beginPath();
+        fRCtx.roundRect(stX, stY, stW, stH, stR);
+        fRCtx.fill();
+        fRCtx.restore();
+      }
+
+      // 8. Bottom Center Logo Slot (`SONY` or custom SVG/PNG or custom text, or hidden!)
+      const botY = h * 0.908;
+      if (ps2.showBottomLogo) {
+        if (ps2Img?.bottomLogo) {
+          drawPs2LogoSlotImage(
+            ps2Img.bottomLogo,
+            fACtx,
+            fHCtx,
+            fRCtx,
+            w * 0.5,
+            botY,
+            w * 0.44,
+            h * 0.068,
+            primaryInk,
+            false
+          );
+        } else {
+          const bWord = (ps2.bottomText || 'SONY').trim();
+          if (bWord) {
+            const bSz = Math.min(54, Math.max(24, (440 / Math.max(4, bWord.length)) * 1.1));
+            drawChromeCavityText(fACtx, fHCtx, fRCtx, bWord.toUpperCase(), w * 0.5, botY, {
+              font: `800 ${Math.round(bSz * sp)}px Georgia, "Times New Roman", serif`,
+              cavityColor: primaryInk,
+              rimWidth: 4.0 * sp,
+              bevelBlur: 3.0 * sp,
+            });
+          }
+        }
+      }
+    }
+
+    // ==================== PS2 BACK FACE ====================
+    paintBrushedMetalBase(
+      bACtx,
+      bHCtx,
+      bRCtx,
+      w,
+      h,
+      material.baseColor || '#dde3ea',
+      material.roughness + 0.02,
+      material.finish,
+      912
+    );
+
+    if (!artwork.back) {
+      // 1. Upper recessed spec panel (Image 1 back top box)
+      const upX = w * 0.085;
+      const upY = h * 0.195;
+      const upW = w * 0.83;
+      const upH = h * 0.225;
+
+      bHCtx.save();
+      bHCtx.strokeStyle = 'rgb(206,206,206)';
+      bHCtx.lineWidth = 6 * sp;
+      bHCtx.filter = 'blur(2.5px)';
+      bHCtx.beginPath();
+      bHCtx.roundRect(upX, upY, upW, upH, 12 * sp);
+      bHCtx.stroke();
+      bHCtx.fillStyle = 'rgb(106,106,106)';
+      bHCtx.filter = 'none';
+      bHCtx.fill();
+      bHCtx.restore();
+
+      bACtx.save();
+      bACtx.strokeStyle = 'rgba(0,0,0,0.22)';
+      bACtx.lineWidth = 2.2 * sp;
+      bACtx.beginPath();
+      bACtx.roundRect(upX, upY, upW, upH, 12 * sp);
+      bACtx.stroke();
+      bACtx.restore();
+
+      // Engraved editable specs inside upper back box
+      const specX = upX + 34 * sp;
+      if (ps2.backHeading.trim()) {
+        drawChromeCavityText(
+          bACtx,
+          bHCtx,
+          bRCtx,
+          ps2.backHeading.trim().toUpperCase(),
+          specX,
+          upY + upH * 0.24,
+          {
+            font: `700 ${Math.round(36 * sp)}px "Space Grotesk", "Inter", sans-serif`,
+            align: 'left',
+            cavityColor: primaryInk,
+            rimWidth: 2.8 * sp,
+            bevelBlur: 2.0 * sp,
+          }
+        );
+      }
+
+      if (ps2.backCompany.trim()) {
+        const compFont = `600 ${Math.round(28 * sp)}px "Inter", sans-serif`;
+        const words = ps2.backCompany.trim().split(/\s+/);
+        const mid = Math.ceil(words.length / 2);
+        const l1 = words.slice(0, mid).join(' ');
+        const l2 = words.slice(mid).join(' ');
+        drawChromeCavityText(bACtx, bHCtx, bRCtx, l1, specX, upY + upH * 0.5, {
+          font: compFont,
+          align: 'left',
+          cavityColor: primaryInk,
+          rimWidth: 2.2 * sp,
+          bevelBlur: 1.6 * sp,
+        });
+        if (l2) {
+          drawChromeCavityText(bACtx, bHCtx, bRCtx, l2, specX, upY + upH * 0.67, {
+            font: compFont,
+            align: 'left',
+            cavityColor: primaryInk,
+            rimWidth: 2.2 * sp,
+            bevelBlur: 1.6 * sp,
+          });
+        }
+      }
+
+      if (ps2.backModel.trim()) {
+        drawChromeCavityText(
+          bACtx,
+          bHCtx,
+          bRCtx,
+          ps2.backModel.trim().toUpperCase(),
+          specX,
+          upY + upH * 0.85,
+          {
+            font: `600 ${Math.round(22 * sp)}px "JetBrains Mono", monospace`,
+            align: 'left',
+            cavityColor: primaryInk,
+            rimWidth: 2.0 * sp,
+            bevelBlur: 1.4 * sp,
+          }
+        );
+      }
+
+      // 2. Center small circular mold dimple
+      bHCtx.save();
+      bHCtx.fillStyle = 'rgb(30,30,30)';
+      bHCtx.filter = 'blur(2.5px)';
+      bHCtx.beginPath();
+      bHCtx.arc(w * 0.5, h * 0.46, 15 * sp, 0, Math.PI * 2);
+      bHCtx.fill();
+      bHCtx.restore();
+
+      bACtx.save();
+      bACtx.fillStyle = 'rgba(0,0,0,0.28)';
+      bACtx.beginPath();
+      bACtx.arc(w * 0.5, h * 0.46, 14 * sp, 0, Math.PI * 2);
+      bACtx.fill();
+      bACtx.restore();
+
+      // 3. EXACT 2:1 BACK RECESSED COMPLIANCE STICKER BAY
+      const bsX = w * 0.07;
+      const bsW = w * 0.86;
+      const bsH = bsW * 0.5; // EXACT 2:1
+      const bsY = h * 0.502;
+      const bsR = 16 * sp;
+
+      bHCtx.save();
+      bHCtx.strokeStyle = 'rgb(208,208,208)';
+      bHCtx.lineWidth = 6 * sp;
+      bHCtx.filter = 'blur(2.5px)';
+      bHCtx.beginPath();
+      bHCtx.roundRect(bsX - 3 * sp, bsY - 3 * sp, bsW + 6 * sp, bsH + 6 * sp, bsR + 2 * sp);
+      bHCtx.stroke();
+      bHCtx.fillStyle = 'rgb(98,98,98)';
+      bHCtx.filter = 'none';
+      bHCtx.beginPath();
+      bHCtx.roundRect(bsX, bsY, bsW, bsH, bsR);
+      bHCtx.fill();
+      bHCtx.restore();
+
+      if (ps2Img?.backSticker) {
+        drawStickerImageInBay(
+          ps2Img.backSticker,
+          bACtx,
+          bRCtx,
+          bsX,
+          bsY,
+          bsW,
+          bsH,
+          bsR,
+          ps2.stickerGlossy
+        );
+      } else {
+        // Authentic silver-graphite metallic FCC compliance sticker (Image 1 back)
+        bACtx.save();
+        bACtx.beginPath();
+        bACtx.roundRect(bsX, bsY, bsW, bsH, bsR);
+        bACtx.clip();
+
+        const bg = bACtx.createLinearGradient(bsX, bsY, bsX + bsW, bsY + bsH);
+        bg.addColorStop(0, '#363a42');
+        bg.addColorStop(0.55, '#2b2e35');
+        bg.addColorStop(1, '#434852');
+        bACtx.fillStyle = bg;
+        bACtx.fillRect(bsX, bsY, bsW, bsH);
+
+        // Compliance body text
+        bACtx.fillStyle = 'rgba(244,246,250,0.92)';
+        bACtx.font = `500 ${Math.round(14.5 * sp)}px "Inter", sans-serif`;
+        bACtx.textAlign = 'left';
+        bACtx.textBaseline = 'top';
+        drawWrappedText(
+          bACtx,
+          (ps2.backStickerCopy || '').toUpperCase(),
+          bsX + 26 * sp,
+          bsY + 22 * sp,
+          bsW - 52 * sp,
+          20 * sp,
+          6
+        );
+
+        // Bottom-left date code (`06-02`)
+        bACtx.font = `600 ${Math.round(19 * sp)}px "JetBrains Mono", monospace`;
+        bACtx.fillStyle = 'rgba(244,246,250,0.88)';
+        bACtx.fillText(ps2.backStickerDate || '', bsX + 26 * sp, bsY + bsH - 42 * sp);
+
+        // Bottom-right Compliance Logos (`CE` + `N1158` check mark OR custom uploaded SVG/PNG, or hidden!)
+        if (ps2.showBackLogos) {
+          if (ps2Img?.backLogo) {
+            drawPs2LogoSlotImage(
+              ps2Img.backLogo,
+              bACtx,
+              bHCtx,
+              bRCtx,
+              bsX + bsW - 120 * sp,
+              bsY + bsH - 64 * sp,
+              190 * sp,
+              96 * sp,
+              '#f4f6fa',
+              true
+            );
+          } else {
+            bACtx.textAlign = 'right';
+            bACtx.fillStyle = 'rgba(244,246,250,0.94)';
+            bACtx.font = `700 ${Math.round(42 * sp)}px "Space Grotesk", sans-serif`;
+            bACtx.fillText('CE', bsX + bsW - 28 * sp, bsY + bsH - 114 * sp);
+
+            bACtx.font = `700 ${Math.round(44 * sp)}px "Space Grotesk", sans-serif`;
+            bACtx.fillText(
+              `✓ ${ps2.backStickerSerial || 'N1158'}`,
+              bsX + bsW - 28 * sp,
+              bsY + bsH - 60 * sp
+            );
+          }
+        }
+        bACtx.restore();
+
+        bRCtx.save();
+        bRCtx.fillStyle = ps2.stickerGlossy ? 'rgb(84,84,84)' : 'rgb(160,160,160)';
+        bRCtx.beginPath();
+        bRCtx.roundRect(bsX, bsY, bsW, bsH, bsR);
+        bRCtx.fill();
+        bRCtx.restore();
+      }
+
+      // 4. Bottom 5 horizontal machined grip grooves across back base (Image 1 back bottom!)
+      for (let i = 0; i < 5; i++) {
+        const gy = h * (0.865 + i * 0.0195);
+        drawBeveledLine(bHCtx, bACtx, w * 0.08, gy, w * 0.92, gy, 5.5 * sp, 'deboss');
+      }
+    }
+  }
+
+  // =========================================================================
   // PRESET 1: QUANTUM — Brushed Titanium Front + Blind-Debossed Cotton Back
   // =========================================================================
-  if (presetId === 'quantum') {
+  else if (presetId === 'quantum') {
     paintBrushedMetalBase(
       fACtx,
       fHCtx,
@@ -2117,6 +3048,34 @@ export function generateCardTextures(
   let opalNormalMap: THREE.CanvasTexture | undefined;
   let lanyardMap: THREE.CanvasTexture | undefined;
   let lanyardNormalMap: THREE.CanvasTexture | undefined;
+  let frontMetalnessMap: THREE.CanvasTexture | undefined;
+  let backMetalnessMap: THREE.CanvasTexture | undefined;
+
+  // For PS2: keep metal shell 100% metallic while making 2:1 vinyl stickers crisp non-metallic dielectric!
+  if (presetId === 'ps2') {
+    const sp = w / 768;
+    const [fmCanvas, fmCtx] = createCanvas(w, h);
+    fmCtx.fillStyle = 'rgb(255,255,255)';
+    fmCtx.fillRect(0, 0, w, h);
+    const stX = w * 0.07;
+    const stW = w * 0.86;
+    const stH = stW * 0.5;
+    const stY = h * 0.502;
+    fmCtx.fillStyle = data.ps2.frontStickerUrl ? 'rgb(0,0,0)' : 'rgb(24,24,24)';
+    fmCtx.beginPath();
+    fmCtx.roundRect(stX, stY, stW, stH, 14 * sp);
+    fmCtx.fill();
+    frontMetalnessMap = makeTexture(fmCanvas, false);
+
+    const [bmCanvas, bmCtx] = createCanvas(w, h);
+    bmCtx.fillStyle = 'rgb(255,255,255)';
+    bmCtx.fillRect(0, 0, w, h);
+    bmCtx.fillStyle = data.ps2.backStickerUrl ? 'rgb(0,0,0)' : 'rgb(76,76,76)';
+    bmCtx.beginPath();
+    bmCtx.roundRect(stX, stY, stW, stH, 16 * sp);
+    bmCtx.fill();
+    backMetalnessMap = makeTexture(bmCanvas, false);
+  }
 
   if (presetId === 'prism') {
     const coin = buildPrismCoinTextures(
@@ -2160,9 +3119,11 @@ export function generateCardTextures(
     frontMap,
     frontNormalMap,
     frontRoughnessMap,
+    frontMetalnessMap,
     backMap,
     backNormalMap,
     backRoughnessMap,
+    backMetalnessMap,
     coinMap,
     coinNormalMap,
     opalMap,
@@ -2175,9 +3136,11 @@ export function generateCardTextures(
       frontMap.dispose();
       frontNormalMap.dispose();
       frontRoughnessMap.dispose();
+      frontMetalnessMap?.dispose();
       backMap.dispose();
       backNormalMap.dispose();
       backRoughnessMap.dispose();
+      backMetalnessMap?.dispose();
       coinMap?.dispose();
       coinNormalMap?.dispose();
       opalMap?.dispose();

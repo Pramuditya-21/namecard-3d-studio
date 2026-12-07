@@ -466,6 +466,7 @@ export class StageManager {
     this.activeCardGroup = group;
 
     const isTall =
+      presetId === 'ps2' ||
       presetId === 'beyond' ||
       presetId === 'm22' ||
       presetId === 'prism' ||
@@ -598,6 +599,7 @@ export class StageManager {
 
   public setCameraView(view: CameraViewId) {
     const isTall =
+      this.activePresetId === 'ps2' ||
       this.activePresetId === 'beyond' ||
       this.activePresetId === 'm22' ||
       this.activePresetId === 'prism' ||

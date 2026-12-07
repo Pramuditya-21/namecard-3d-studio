@@ -1,4 +1,5 @@
 export type PresetId =
+  | 'ps2'
   | 'quantum'
   | 'ross'
   | 'beyond'
@@ -16,6 +17,7 @@ export type LightingPresetId =
   | 'frost';
 
 export type CardFinish =
+  | 'machined-chrome'
   | 'brushed-metal'
   | 'satin-anodized'
   | 'raw-steel'
@@ -25,6 +27,38 @@ export type CardFinish =
 export type CameraViewId = 'hero' | 'front' | 'back' | 'edge' | 'top';
 
 export type ShowcaseLayout = 'single' | 'dual';
+
+export interface Ps2Customization {
+  // Editable front & back texts
+  headerTitle: string;
+  capacity: string;
+  subtitle: string;
+  bottomText: string;
+  frontStickerCaption: string;
+  backHeading: string;
+  backCompany: string;
+  backModel: string;
+  backStickerCopy: string;
+  backStickerDate: string;
+  backStickerSerial: string;
+
+  // Independent logo visibility toggles
+  showTopLogo: boolean;
+  showMiddleLogo: boolean;
+  showBottomLogo: boolean;
+  showBackLogos: boolean;
+
+  // Optional SVG / PNG replacements for each logo slot
+  topLogoUrl: string | null;
+  middleLogoUrl: string | null;
+  bottomLogoUrl: string | null;
+  backLogoUrl: string | null;
+
+  // Replaceable 2:1 Stickers (Front & Back)
+  frontStickerUrl: string | null;
+  backStickerUrl: string | null;
+  stickerGlossy: boolean;
+}
 
 export interface CardData {
   brand: string;
@@ -44,6 +78,8 @@ export interface CardData {
   customBackArtworkUrl: string | null;
   autoEmbossArtwork: boolean;
   invertArtworkEmboss: boolean;
+  // PS2 Memory Card dedicated customization
+  ps2: Ps2Customization;
 }
 
 export interface MaterialConfig {

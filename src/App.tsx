@@ -35,7 +35,7 @@ import { InspectorPanel, InspectorTab } from './components/InspectorPanel';
 import { ExportModal } from './components/ExportModal';
 import { buildShareUrl, parseShareUrl } from './utils/shareState';
 
-const INITIAL_PRESET: PresetId = 'quantum';
+const INITIAL_PRESET: PresetId = 'ps2';
 
 function isLanyardPreset(id: PresetId): boolean {
   return id === 'beyond' || id === 'm22' || id === 'esco';
@@ -129,13 +129,38 @@ export default function App() {
   const customFrontImg = useLoadedImage(cardData.customFrontArtworkUrl);
   const customBackImg = useLoadedImage(cardData.customBackArtworkUrl);
 
+  const ps2FrontStickerImg = useLoadedImage(cardData.ps2.frontStickerUrl);
+  const ps2BackStickerImg = useLoadedImage(cardData.ps2.backStickerUrl);
+  const ps2TopLogoImg = useLoadedImage(cardData.ps2.topLogoUrl);
+  const ps2MidLogoImg = useLoadedImage(cardData.ps2.middleLogoUrl);
+  const ps2BotLogoImg = useLoadedImage(cardData.ps2.bottomLogoUrl);
+  const ps2BackLogoImg = useLoadedImage(cardData.ps2.backLogoUrl);
+
   const artworkImages = useMemo<CustomArtworkImages>(
     () => ({
       logo: customLogoImg,
       front: customFrontImg,
       back: customBackImg,
+      ps2: {
+        frontSticker: ps2FrontStickerImg,
+        backSticker: ps2BackStickerImg,
+        topLogo: ps2TopLogoImg,
+        middleLogo: ps2MidLogoImg,
+        bottomLogo: ps2BotLogoImg,
+        backLogo: ps2BackLogoImg,
+      },
     }),
-    [customLogoImg, customFrontImg, customBackImg]
+    [
+      customLogoImg,
+      customFrontImg,
+      customBackImg,
+      ps2FrontStickerImg,
+      ps2BackStickerImg,
+      ps2TopLogoImg,
+      ps2MidLogoImg,
+      ps2BotLogoImg,
+      ps2BackLogoImg,
+    ]
   );
 
   const showToast = useCallback((msg: string) => {
@@ -226,6 +251,7 @@ export default function App() {
       customBackArtworkUrl: prev.customBackArtworkUrl,
       autoEmbossArtwork: prev.autoEmbossArtwork,
       invertArtworkEmboss: prev.invertArtworkEmboss,
+      ps2: prev.ps2,
     }));
     setMaterial({ ...def.defaultMaterial });
     setLighting(buildLightingState(def.recommendedLighting));
@@ -420,8 +446,8 @@ export default function App() {
               </div>
             </div>
 
-            {/* Quick 1-Click 8-Preset Bar */}
-            <nav className="pointer-events-auto hidden items-center gap-0.5 rounded-full border border-white/[0.1] bg-[#0B0B0E]/75 p-1 backdrop-blur-xl xl:flex">
+            {/* Quick 1-Click 9-Preset Bar */}
+            <nav className="pointer-events-auto hidden max-w-[590px] items-center gap-0.5 overflow-x-auto rounded-full border border-white/[0.1] bg-[#0B0B0E]/75 p-1 backdrop-blur-xl xl:flex">
               {PRESET_LIST.map((preset) => {
                 const active = preset.id === presetId;
                 return (

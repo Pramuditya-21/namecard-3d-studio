@@ -55,12 +55,23 @@ export function buildShareUrl(state: {
     customLogoUrl: _logo,
     customFrontArtworkUrl: _front,
     customBackArtworkUrl: _back,
+    ps2,
     ...textData
   } = state.cardData;
 
+  const cleanPs2 = {
+    ...ps2,
+    topLogoUrl: null,
+    middleLogoUrl: null,
+    bottomLogoUrl: null,
+    backLogoUrl: null,
+    frontStickerUrl: null,
+    backStickerUrl: null,
+  };
+
   const payload: SharePayload = {
     presetId: state.presetId,
-    data: textData,
+    data: { ...textData, ps2: cleanPs2 },
     material: state.material,
     lighting: state.lighting,
     layoutMode: state.layoutMode,
@@ -110,6 +121,16 @@ export function parseShareUrl(): {
         customLogoUrl: null,
         customFrontArtworkUrl: null,
         customBackArtworkUrl: null,
+        ps2: {
+          ...preset.defaultData.ps2,
+          ...(parsed.data?.ps2 ?? {}),
+          topLogoUrl: null,
+          middleLogoUrl: null,
+          bottomLogoUrl: null,
+          backLogoUrl: null,
+          frontStickerUrl: null,
+          backStickerUrl: null,
+        },
       },
       material: {
         ...preset.defaultMaterial,
