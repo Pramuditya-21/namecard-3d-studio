@@ -13,6 +13,8 @@ import {
   Eye,
   EyeOff,
   Sticker,
+  Play,
+  Pause,
 } from 'lucide-react';
 import {
   CardData,
@@ -129,6 +131,57 @@ export function InspectorPanel({
         ...cardData.ps2,
         ...patch,
       },
+    });
+  };
+
+  const handlePs2FrontStickerFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const lower = file.name.toLowerCase();
+    const isVideo =
+      file.type.startsWith('video/') ||
+      lower.endsWith('.mp4') ||
+      lower.endsWith('.webm') ||
+      lower.endsWith('.mov');
+    const isGif = file.type === 'image/gif' || lower.endsWith('.gif');
+
+    // Revoke previous blob URL if one was active
+    if (cardData.ps2.frontStickerUrl?.startsWith('blob:')) {
+      URL.revokeObjectURL(cardData.ps2.frontStickerUrl);
+    }
+
+    if (isVideo || isGif) {
+      const objectUrl = URL.createObjectURL(file);
+      updatePs2({
+        frontStickerUrl: objectUrl,
+        frontStickerMediaType: isVideo ? 'video' : 'gif',
+        frontStickerPlaying: true,
+      });
+    } else {
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === 'string') {
+          updatePs2({
+            frontStickerUrl: reader.result,
+            frontStickerMediaType: 'image',
+            frontStickerPlaying: true,
+          });
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+    e.target.value = '';
+  };
+
+  const handleRemovePs2FrontSticker = () => {
+    if (cardData.ps2.frontStickerUrl?.startsWith('blob:')) {
+      URL.revokeObjectURL(cardData.ps2.frontStickerUrl);
+    }
+    updatePs2({
+      frontStickerUrl: null,
+      frontStickerMediaType: 'image',
+      frontStickerPlaying: true,
     });
   };
 
@@ -625,9 +678,9 @@ export function InspectorPanel({
               <input
                 ref={ps2FrontStickerRef}
                 type="file"
-                accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif,video/mp4,video/webm,video/quicktime"
                 className="hidden"
-                onChange={(e) => handlePs2ImageFile(e, 'frontStickerUrl')}
+                onChange={handlePs2FrontStickerFile}
               />
               <input
                 ref={ps2BackStickerRef}
@@ -638,27 +691,63 @@ export function InspectorPanel({
               />
 
               <div className="grid grid-cols-2 gap-2">
-                {/* Front Sticker 2:1 */}
+                {/* Front Sticker 2:1 (Supports PNG/JPG/SVG + Animated GIF + MP4/WebM!) */}
                 <div className="relative overflow-hidden rounded-lg border border-dashed border-white/15 bg-black/35 p-2">
                   {cardData.ps2.frontStickerUrl ? (
                     <div className="space-y-1.5">
-                      <div className="aspect-[2/1] w-full overflow-hidden rounded bg-zinc-900">
-                        <img
-                          src={cardData.ps2.frontStickerUrl}
-                          alt="Front PS2 sticker"
-                          className="h-full w-full object-cover"
-                        />
+                      <div className="relative aspect-[2/1] w-full overflow-hidden rounded bg-zinc-900">
+                        {cardData.ps2.frontStickerMediaType === 'video' ? (
+                          <video
+                            src={cardData.ps2.frontStickerUrl}
+                            autoPlay
+                            loop
+                            muted
+                            playsInline
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <img
+                            src={cardData.ps2.frontStickerUrl}
+                            alt="Front PS2 sticker"
+                            className="h-full w-full object-cover"
+                          />
+                        )}
+                        {cardData.ps2.frontStickerMediaType !== 'image' && (
+                          <span className="absolute top-1 left-1 rounded bg-black/75 px-1.5 py-0.5 font-mono-tech text-[8px] font-semibold uppercase text-emerald-300 backdrop-blur-sm">
+                            {cardData.ps2.frontStickerMediaType === 'video' ? 'MP4' : 'GIF'}
+                          </span>
+                        )}
                       </div>
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-1">
                         <span className="text-[10px] font-medium text-zinc-200">Front 2:1</span>
-                        <button
-                          type="button"
-                          onClick={() => updatePs2({ frontStickerUrl: null })}
-                          className="rounded p-1 text-red-400 transition hover:bg-red-500/15"
-                          title="Remove front sticker"
-                        >
-                          <Trash2 className="h-3 w-3" />
-                        </button>
+                        <div className="flex items-center gap-0.5">
+                          {cardData.ps2.frontStickerMediaType !== 'image' && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updatePs2({
+                                  frontStickerPlaying: !cardData.ps2.frontStickerPlaying,
+                                })
+                              }
+                              className="rounded p-1 text-zinc-300 transition hover:bg-white/10 hover:text-white"
+                              title={cardData.ps2.frontStickerPlaying ? 'Pause' : 'Play'}
+                            >
+                              {cardData.ps2.frontStickerPlaying ? (
+                                <Pause className="h-3 w-3" />
+                              ) : (
+                                <Play className="h-3 w-3" />
+                              )}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={handleRemovePs2FrontSticker}
+                            className="rounded p-1 text-red-400 transition hover:bg-red-500/15"
+                            title="Remove front sticker"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        </div>
                       </div>
                     </div>
                   ) : (
@@ -669,7 +758,9 @@ export function InspectorPanel({
                     >
                       <Upload className="h-3.5 w-3.5" />
                       <span className="text-[11px] font-medium">Front Sticker</span>
-                      <span className="font-mono-tech text-[9px] text-zinc-500">2:1 · PNG/JPG</span>
+                      <span className="font-mono-tech text-[8.5px] text-zinc-500">
+                        2:1 · IMG / GIF / MP4
+                      </span>
                     </button>
                   )}
                 </div>

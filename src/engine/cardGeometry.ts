@@ -152,7 +152,8 @@ function createPs2HardwareDetails(
   actualHalfZ: number,
   material: MaterialConfig,
   ps2?: Ps2Customization,
-  forExport = false
+  forExport = false,
+  liveFrontStickerTex: THREE.Texture | null = null
 ): THREE.Group {
   const group = new THREE.Group();
   group.name = 'PS2CartridgeHardware';
@@ -228,6 +229,34 @@ function createPs2HardwareDetails(
     backLip.rotation.y = Math.PI;
     backLip.position.set(0, bayY, -actualHalfZ + 0.004);
     group.add(backLip);
+  }
+
+  // Live 60fps Animated MP4 / GIF Front Sticker Screen seated flush inside the 2:1 front bezel!
+  if (liveFrontStickerTex && !forExport) {
+    const liveW = w * 0.856;
+    const liveH = liveW * 0.5;
+    const liveY = -0.16325 * h;
+    const stickerShape = createRoundedRectShape(liveW, liveH, 0.044);
+    const stickerGeo = new THREE.ShapeGeometry(stickerShape, 18);
+    assignPlanarUVs(stickerGeo, liveW, liveH);
+
+    const glossy = ps2?.stickerGlossy ?? true;
+    const stickerMat = new THREE.MeshPhysicalMaterial({
+      color: new THREE.Color('#ffffff'),
+      map: liveFrontStickerTex,
+      roughness: glossy ? 0.16 : 0.62,
+      metalness: 0.0,
+      clearcoat: glossy ? 0.88 : 0.08,
+      clearcoatRoughness: 0.12,
+      emissive: new THREE.Color('#ffffff'),
+      emissiveMap: liveFrontStickerTex,
+      emissiveIntensity: 0.16,
+    });
+
+    const liveStickerMesh = new THREE.Mesh(stickerGeo, stickerMat);
+    liveStickerMesh.name = 'PS2LiveFrontSticker';
+    liveStickerMesh.position.set(0, liveY, actualHalfZ + 0.0024);
+    group.add(liveStickerMesh);
   }
 
   // 2. Two 3D Countersunk Phillips Head Screws on Back Face (Image 1 back!)
@@ -1059,7 +1088,8 @@ export function buildCardGroup(
   textures: GeneratedCardTextures,
   forPhysicsMode = false,
   ps2?: Ps2Customization,
-  forExport = false
+  forExport = false,
+  liveFrontStickerTex: THREE.Texture | null = null
 ): THREE.Group {
   const preset = CARD_PRESETS[presetId];
   const { width: w, height: h } = preset.dimensions;
@@ -1401,7 +1431,8 @@ export function buildCardGroup(
         actualHalfZ,
         material,
         ps2,
-        forExport
+        forExport,
+        liveFrontStickerTex
       )
     );
   }
@@ -1469,22 +1500,47 @@ export function buildShowcaseGroup(
   textures: GeneratedCardTextures,
   layoutMode: ShowcaseLayout,
   ps2?: Ps2Customization,
-  forExport = false
+  forExport = false,
+  liveFrontStickerTex: THREE.Texture | null = null
 ): THREE.Group {
   if (layoutMode === 'single') {
-    return buildCardGroup(presetId, material, textures, false, ps2, forExport);
+    return buildCardGroup(
+      presetId,
+      material,
+      textures,
+      false,
+      ps2,
+      forExport,
+      liveFrontStickerTex
+    );
   }
 
   const container = new THREE.Group();
   container.name = `NamecardDualShowcase_${presetId}`;
 
   const preset = CARD_PRESETS[presetId];
-  const frontCard = buildCardGroup(presetId, material, textures, false, ps2, forExport);
+  const frontCard = buildCardGroup(
+    presetId,
+    material,
+    textures,
+    false,
+    ps2,
+    forExport,
+    liveFrontStickerTex
+  );
   frontCard.name = `FrontCard_${presetId}`;
 
   const backMatCfg: MaterialConfig =
     presetId === 'm22' ? { ...material, showBackCard: false } : material;
-  const backCard = buildCardGroup(presetId, backMatCfg, textures, false, ps2, forExport);
+  const backCard = buildCardGroup(
+    presetId,
+    backMatCfg,
+    textures,
+    false,
+    ps2,
+    forExport,
+    liveFrontStickerTex
+  );
   backCard.name = `BackCard_${presetId}`;
 
   if (preset.aspect === 'horizontal') {

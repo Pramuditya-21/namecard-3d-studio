@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { CardData, CardFinish, MaterialConfig, PresetId } from '../types/card';
 
 export interface Ps2ArtworkImages {
-  frontSticker?: HTMLImageElement | null;
+  frontSticker?: CanvasImageSource | null;
   backSticker?: HTMLImageElement | null;
   topLogo?: HTMLImageElement | null;
   middleLogo?: HTMLImageElement | null;
@@ -1314,10 +1314,10 @@ function drawDefaultPsEmblem(
 }
 
 /**
- * Draws an uploaded sticker image cover-fitted cleanly inside a rounded rectangle bay.
+ * Draws an uploaded sticker image or captured video/GIF frame canvas cover-fitted cleanly inside a rounded bay.
  */
 function drawStickerImageInBay(
-  img: HTMLImageElement,
+  img: CanvasImageSource,
   albedoCtx: CanvasRenderingContext2D,
   roughCtx: CanvasRenderingContext2D,
   x: number,
@@ -1327,9 +1327,21 @@ function drawStickerImageInBay(
   radius: number,
   glossy: boolean
 ) {
-  const scale = Math.max(w / img.width, h / img.height);
-  const dw = img.width * scale;
-  const dh = img.height * scale;
+  const srcW =
+    img instanceof HTMLImageElement
+      ? img.naturalWidth || img.width
+      : img instanceof HTMLCanvasElement
+        ? img.width
+        : w;
+  const srcH =
+    img instanceof HTMLImageElement
+      ? img.naturalHeight || img.height
+      : img instanceof HTMLCanvasElement
+        ? img.height
+        : h;
+  const scale = Math.max(w / Math.max(1, srcW), h / Math.max(1, srcH));
+  const dw = srcW * scale;
+  const dh = srcH * scale;
   const dx = x + (w - dw) / 2;
   const dy = y + (h - dh) / 2;
 

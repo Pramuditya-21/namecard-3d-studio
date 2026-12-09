@@ -29,6 +29,7 @@ import {
   getPhysicsLanyardConfig,
 } from './cardGeometry';
 import { LanyardPhysicsSystem } from './lanyardPhysics';
+import { AnimatedStickerController } from './animatedSticker';
 
 interface CameraTween {
   startPos: THREE.Vector3;
@@ -69,6 +70,8 @@ export class StageManager {
   private activeCardGroup: THREE.Group | null = null;
   private activeTextures: GeneratedCardTextures | null = null;
   private lanyardPhysics: LanyardPhysicsSystem | null = null;
+  private animatedFrontSticker: AnimatedStickerController | null = null;
+  private animatedStickerKey = '';
   private activeBackdropTex: THREE.CanvasTexture | null = null;
   private lastBackdropKey = '';
   private envCache = new Map<LightingPresetId, THREE.Texture>();
@@ -385,6 +388,52 @@ export class StageManager {
     return tex;
   }
 
+  private syncAnimatedFrontSticker(presetId: PresetId, data: CardData): THREE.Texture | null {
+    const isAnimatedPs2 =
+      presetId === 'ps2' &&
+      Boolean(data.ps2.frontStickerUrl) &&
+      (data.ps2.frontStickerMediaType === 'video' ||
+        data.ps2.frontStickerMediaType === 'gif');
+
+    const nextKey = isAnimatedPs2
+      ? `${data.ps2.frontStickerMediaType}::${data.ps2.frontStickerUrl}`
+      : '';
+
+    if (nextKey !== this.animatedStickerKey) {
+      if (this.animatedFrontSticker) {
+        this.animatedFrontSticker.dispose();
+        this.animatedFrontSticker = null;
+      }
+      this.animatedStickerKey = nextKey;
+
+      if (isAnimatedPs2 && data.ps2.frontStickerUrl) {
+        this.animatedFrontSticker =
+          data.ps2.frontStickerMediaType === 'video'
+            ? AnimatedStickerController.createVideo(
+                data.ps2.frontStickerUrl,
+                data.ps2.frontStickerPlaying
+              )
+            : AnimatedStickerController.createGif(
+                data.ps2.frontStickerUrl,
+                data.ps2.frontStickerPlaying
+              );
+      }
+    }
+
+    if (this.animatedFrontSticker) {
+      this.animatedFrontSticker.setPlaying(data.ps2.frontStickerPlaying);
+      return this.animatedFrontSticker.texture;
+    }
+    return null;
+  }
+
+  /**
+   * Captures the currently playing MP4/GIF frame so .GLB export embeds a crisp still frame!
+   */
+  public captureAnimatedFrontStickerStill(): HTMLCanvasElement | null {
+    return this.animatedFrontSticker?.captureStillCanvas() ?? null;
+  }
+
   public updateCard(
     presetId: PresetId,
     data: CardData,
@@ -401,6 +450,8 @@ export class StageManager {
     this.activePresetId = presetId;
     this.activeLayoutMode = layoutMode;
     this.activeHangMode = useHang;
+
+    const liveFrontStickerTex = this.syncAnimatedFrontSticker(presetId, data);
 
     // Cleanly tear down previous card & physics rig
     if (this.lanyardPhysics) {
@@ -425,7 +476,15 @@ export class StageManager {
 
     if (useHang) {
       // Build card cleanly prepared for physical hanging lanyard (swivel clasp/slot only)
-      group = buildCardGroup(presetId, material, textures, true, data.ps2, false);
+      group = buildCardGroup(
+        presetId,
+        material,
+        textures,
+        true,
+        data.ps2,
+        false,
+        liveFrontStickerTex
+      );
       const physCfg = getPhysicsLanyardConfig(presetId, material, textures);
 
       // Place ceiling anchor just above the top edge of viewport so strap rises smoothly off-screen,
@@ -455,7 +514,15 @@ export class StageManager {
         physics.applyEntranceImpulse();
       }
     } else {
-      group = buildShowcaseGroup(presetId, material, textures, layoutMode, data.ps2, false);
+      group = buildShowcaseGroup(
+        presetId,
+        material,
+        textures,
+        layoutMode,
+        data.ps2,
+        false,
+        liveFrontStickerTex
+      );
       const hasTallLanyard =
         (presetId === 'beyond' || presetId === 'm22' || presetId === 'esco') &&
         material.showHardware;
@@ -781,6 +848,11 @@ export class StageManager {
       0.085
     );
 
+    // Advance animated GIF sticker frame timing cleanly
+    if (this.animatedFrontSticker) {
+      this.animatedFrontSticker.update(delta);
+    }
+
     // Subtle alive LED indicator lamp breathing glow on PS2 status lamps
     if (this.activeCardGroup && this.activePresetId === 'ps2') {
       const pulse = 0.86 + 0.14 * Math.sin(elapsed * 2.8);
@@ -887,6 +959,9 @@ export class StageManager {
 
     if (this.lanyardPhysics) {
       this.lanyardPhysics.dispose();
+    }
+    if (this.animatedFrontSticker) {
+      this.animatedFrontSticker.dispose();
     }
     if (this.activeCardGroup) {
       disposeCardGroup(this.activeCardGroup);

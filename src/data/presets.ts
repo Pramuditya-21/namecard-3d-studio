@@ -29,6 +29,8 @@ export const DEFAULT_PS2_CUSTOMIZATION: Ps2Customization = {
   bottomLogoScale: 1,
   backLogoUrl: null,
   frontStickerUrl: null,
+  frontStickerMediaType: 'image',
+  frontStickerPlaying: true,
   backStickerUrl: null,
   stickerGlossy: true,
   availabilityStatus: 'available',

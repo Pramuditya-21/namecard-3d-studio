@@ -66,6 +66,7 @@ export function buildShareUrl(state: {
     bottomLogoUrl: null,
     backLogoUrl: null,
     frontStickerUrl: null,
+    frontStickerMediaType: 'image' as const,
     backStickerUrl: null,
   };
 
@@ -129,6 +130,7 @@ export function parseShareUrl(): {
           bottomLogoUrl: null,
           backLogoUrl: null,
           frontStickerUrl: null,
+          frontStickerMediaType: 'image',
           backStickerUrl: null,
         },
       },

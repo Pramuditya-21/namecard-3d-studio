@@ -55,8 +55,10 @@ export interface Ps2Customization {
   bottomLogoScale: number;
   backLogoUrl: string | null;
 
-  // Replaceable 2:1 Stickers (Front & Back)
+  // Replaceable 2:1 Stickers (Front supports PNG/JPG/SVG + Animated GIF + MP4/WebM!)
   frontStickerUrl: string | null;
+  frontStickerMediaType: 'image' | 'gif' | 'video';
+  frontStickerPlaying: boolean;
   backStickerUrl: string | null;
   stickerGlossy: boolean;
 

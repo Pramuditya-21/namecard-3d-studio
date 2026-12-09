@@ -32,6 +32,7 @@ interface ExportModalProps {
   stats: SceneStats;
   onExportPng: (transparent: boolean) => void;
   onRecordSpinVideo: (durationSec: number) => void;
+  getLiveFrontStickerStill?: () => HTMLCanvasElement | null;
 }
 
 export function ExportModal({
@@ -45,6 +46,7 @@ export function ExportModal({
   stats,
   onExportPng,
   onRecordSpinVideo,
+  getLiveFrontStickerStill,
 }: ExportModalProps) {
   const rawBrand = presetId === 'ps2' ? cardData.ps2.headerTitle || 'ps2-memory-card' : cardData.brand;
   const defaultSlug = (rawBrand || presetId)
@@ -83,11 +85,23 @@ export function ExportModal({
     setErrorMsg(null);
     try {
       await new Promise((r) => setTimeout(r, 40));
+      // If an animated MP4/GIF is playing on PS2 front sticker, bake its current crisp frame into the .GLB!
+      const liveFrame = getLiveFrontStickerStill?.() ?? null;
+      const exportArtwork: CustomArtworkImages = liveFrame
+        ? {
+            ...artwork,
+            ps2: {
+              ...artwork.ps2,
+              frontSticker: liveFrame,
+            },
+          }
+        : artwork;
+
       const res = await exportCardToGlb({
         presetId,
         data: cardData,
         material,
-        artwork,
+        artwork: exportArtwork,
         layoutMode,
         filename: filename || `${presetId}-namecard`,
         resolution,

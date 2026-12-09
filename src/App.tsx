@@ -129,7 +129,9 @@ export default function App() {
   const customFrontImg = useLoadedImage(cardData.customFrontArtworkUrl);
   const customBackImg = useLoadedImage(cardData.customBackArtworkUrl);
 
-  const ps2FrontStickerImg = useLoadedImage(cardData.ps2.frontStickerUrl);
+  const ps2FrontStickerImg = useLoadedImage(
+    cardData.ps2.frontStickerMediaType === 'image' ? cardData.ps2.frontStickerUrl : null
+  );
   const ps2BackStickerImg = useLoadedImage(cardData.ps2.backStickerUrl);
   const ps2TopLogoImg = useLoadedImage(cardData.ps2.topLogoUrl);
   const ps2MidLogoImg = useLoadedImage(cardData.ps2.middleLogoUrl);
@@ -860,6 +862,9 @@ export default function App() {
         stats={stats}
         onExportPng={handleExportPng}
         onRecordSpinVideo={handleRecordSpinVideo}
+        getLiveFrontStickerStill={() =>
+          stageRef.current?.captureAnimatedFrontStickerStill() ?? null
+        }
       />
     </div>
   );
